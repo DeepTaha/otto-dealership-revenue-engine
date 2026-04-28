@@ -1,0 +1,2833 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dealership Owner Dashboard Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,600;6..72,700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f4f7f1;
+      --surface: #ffffff;
+      --surface-soft: #eef4ec;
+      --ink: #17211f;
+      --muted: #5d6864;
+      --line: #d8e1d8;
+      --teal: #08766f;
+      --teal-weak: #d9efec;
+      --coral: #c94f45;
+      --coral-weak: #f8dddd;
+      --gold: #9f7622;
+      --gold-weak: #f2e8cd;
+      --blue: #3e6fa5;
+      --blue-weak: #dde9f5;
+      --green: #537d45;
+      --green-weak: #e2efd9;
+      --violet: #795f9c;
+      --violet-weak: #ece4f4;
+      --shadow: 0 18px 50px rgba(23, 33, 31, 0.1);
+      --shadow-sm: 0 8px 24px rgba(23, 33, 31, 0.08);
+      --radius: 8px;
+      --focus: 0 0 0 3px rgba(8, 118, 111, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        linear-gradient(90deg, rgba(8, 118, 111, 0.07) 1px, transparent 1px),
+        linear-gradient(rgba(8, 118, 111, 0.05) 1px, transparent 1px),
+        var(--bg);
+      background-size: 32px 32px;
+      font-family: "IBM Plex Sans", ui-sans-serif, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button,
+    select {
+      min-height: 44px;
+    }
+
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible,
+    a:focus-visible,
+    tr:focus-visible {
+      outline: none;
+      box-shadow: var(--focus);
+    }
+
+    .shell {
+      width: min(1480px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 48px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: 16px;
+      top: -60px;
+      z-index: 20;
+      padding: 10px 14px;
+      color: #ffffff;
+      background: var(--teal);
+      border-radius: var(--radius);
+      transition: top 160ms ease-out;
+    }
+
+    .skip-link:focus {
+      top: 16px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.86);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(10px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .mark {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      place-items: center;
+      color: #ffffff;
+      border-radius: var(--radius);
+      background:
+        linear-gradient(135deg, var(--teal), #2f8f6b 48%, var(--gold));
+      font-weight: 700;
+      letter-spacing: 0;
+      box-shadow: 0 12px 26px rgba(8, 118, 111, 0.24);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-family: "Newsreader", Georgia, serif;
+      font-size: clamp(1.45rem, 1rem + 1.2vw, 2.35rem);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .brand p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .owner-chip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #ffffff;
+    }
+
+    .owner-chip img,
+    .person img {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius);
+      object-fit: cover;
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+    }
+
+    .owner-chip strong,
+    .owner-chip span {
+      display: block;
+      white-space: nowrap;
+    }
+
+    .owner-chip span {
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
+      gap: 18px;
+      margin-top: 18px;
+      align-items: stretch;
+    }
+
+    .owner-brief {
+      padding: 28px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #ffffff;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .owner-brief::after {
+      content: "";
+      position: absolute;
+      inset: auto 18px 18px auto;
+      width: 190px;
+      height: 190px;
+      background:
+        linear-gradient(135deg, rgba(8, 118, 111, 0.16), transparent 62%),
+        linear-gradient(45deg, rgba(201, 79, 69, 0.12), transparent 58%);
+      border: 1px solid rgba(8, 118, 111, 0.2);
+      transform: rotate(8deg);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 14px;
+      padding: 6px 10px;
+      color: var(--teal);
+      border: 1px solid var(--teal-weak);
+      border-radius: var(--radius);
+      background: var(--teal-weak);
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+
+    .owner-brief h2 {
+      max-width: 800px;
+      margin: 0;
+      font-family: "Newsreader", Georgia, serif;
+      font-size: clamp(2.1rem, 1.35rem + 2.7vw, 4.9rem);
+      line-height: 0.96;
+      letter-spacing: 0;
+    }
+
+    .owner-brief p {
+      max-width: 720px;
+      margin: 18px 0 0;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    .brief-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 14px;
+      border: 1px solid var(--ink);
+      border-radius: var(--radius);
+      cursor: pointer;
+      color: #ffffff;
+      background: var(--ink);
+      transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+    }
+
+    .button:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .button.secondary {
+      color: var(--ink);
+      border-color: var(--line);
+      background: #ffffff;
+    }
+
+    .risk-panel {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 14px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #17211f;
+      color: #ffffff;
+      box-shadow: var(--shadow);
+    }
+
+    .risk-panel h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .risk-list {
+      display: grid;
+      gap: 10px;
+      align-content: start;
+    }
+
+    .risk-item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .risk-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--coral);
+      box-shadow: 0 0 0 4px rgba(201, 79, 69, 0.2);
+    }
+
+    .risk-item strong {
+      display: block;
+      font-size: 0.96rem;
+    }
+
+    .risk-item span {
+      display: block;
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 0.84rem;
+    }
+
+    .risk-item b {
+      color: #fff0c9;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .filters {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      margin-top: 18px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(12px);
+    }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(140px, 1fr)) auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+
+    .field select {
+      width: 100%;
+      padding: 9px 34px 9px 10px;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #ffffff;
+      cursor: pointer;
+    }
+
+    .ghost {
+      width: 100%;
+      min-width: 112px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      color: var(--ink);
+      background: var(--surface-soft);
+      cursor: pointer;
+    }
+
+    .applied {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      padding: 5px 9px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      color: var(--muted);
+      background: #ffffff;
+      font-size: 0.82rem;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 28px 0 12px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-family: "Newsreader", Georgia, serif;
+      font-size: clamp(1.6rem, 1.2rem + 1vw, 2.4rem);
+      line-height: 1;
+    }
+
+    .section-head p {
+      max-width: 640px;
+      margin: 6px 0 0;
+      color: var(--muted);
+    }
+
+    .last-updated {
+      color: var(--muted);
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .kpi {
+      min-height: 220px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 5px;
+      background: var(--accent, var(--teal));
+    }
+
+    .kpi-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .kpi-value {
+      margin: 16px 0 4px;
+      font-size: clamp(1.85rem, 1.25rem + 1.5vw, 3.2rem);
+      font-weight: 700;
+      letter-spacing: 0;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-sub {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .kpi-visual {
+      display: grid;
+      min-height: 92px;
+      margin-top: 16px;
+      align-items: center;
+    }
+
+    .kpi-visual svg {
+      display: block;
+      width: 100%;
+      overflow: visible;
+    }
+
+    .visual-caption {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .target-track {
+      height: 18px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      box-shadow: inset 0 0 0 1px rgba(23, 33, 31, 0.07);
+    }
+
+    .target-fill {
+      display: block;
+      width: var(--target, 50%);
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent, var(--teal)), rgba(255, 255, 255, 0.44));
+      transition: width 260ms ease-out;
+    }
+
+    .stacked-meter {
+      display: grid;
+      grid-template-columns: var(--good, 50%) var(--warn, 30%) 1fr;
+      height: 28px;
+      overflow: hidden;
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+      box-shadow: inset 0 0 0 1px rgba(23, 33, 31, 0.07);
+    }
+
+    .stacked-meter span:nth-child(1) {
+      background: var(--teal);
+    }
+
+    .stacked-meter span:nth-child(2) {
+      background: var(--gold);
+    }
+
+    .stacked-meter span:nth-child(3) {
+      background: var(--coral);
+    }
+
+    .gauge-wrap {
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .gauge-label {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      width: 72px;
+      height: 72px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: #ffffff;
+      font-size: 1.15rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .delta {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      margin-top: 14px;
+      padding: 4px 8px;
+      border-radius: var(--radius);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .delta.good {
+      color: #265f30;
+      background: var(--green-weak);
+    }
+
+    .delta.warn {
+      color: #8a3a32;
+      background: var(--coral-weak);
+    }
+
+    .insight-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .panel {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .panel h3 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .panel small {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+    }
+
+    .visual-panel {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .visual-toolbar,
+    .compare-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      background: #ffffff;
+    }
+
+    .view-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .view-tab {
+      min-height: 40px;
+      padding: 8px 12px;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+      cursor: pointer;
+      transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+    }
+
+    .view-tab:hover {
+      transform: translateY(-1px);
+    }
+
+    .view-tab[aria-pressed="true"] {
+      color: #ffffff;
+      border-color: var(--teal);
+      background: var(--teal);
+    }
+
+    .visual-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 0;
+      min-height: 390px;
+    }
+
+    .graph-stage {
+      min-height: 390px;
+      padding: 18px;
+      border-right: 1px solid var(--line);
+      background:
+        linear-gradient(90deg, rgba(216, 225, 216, 0.42) 1px, transparent 1px),
+        linear-gradient(rgba(216, 225, 216, 0.42) 1px, transparent 1px),
+        #ffffff;
+      background-size: 48px 48px;
+    }
+
+    .graph-stage svg {
+      display: block;
+      width: 100%;
+      min-height: 330px;
+      overflow: visible;
+    }
+
+    .graph-axis {
+      stroke: #c7d2c8;
+      stroke-width: 1;
+    }
+
+    .graph-grid {
+      stroke: rgba(93, 104, 100, 0.16);
+      stroke-width: 1;
+    }
+
+    .graph-label {
+      fill: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .graph-value {
+      fill: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .line-path {
+      fill: none;
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .area-fill {
+      opacity: 0.14;
+    }
+
+    .graph-bar {
+      rx: 8;
+      transition: opacity 160ms ease;
+    }
+
+    .graph-bar:hover {
+      opacity: 0.82;
+    }
+
+    .graph-dot {
+      stroke: #ffffff;
+      stroke-width: 3;
+    }
+
+    .heat-cell {
+      rx: 8;
+      stroke: #ffffff;
+      stroke-width: 2;
+    }
+
+    .graph-narrative {
+      display: grid;
+      align-content: start;
+      gap: 12px;
+      padding: 18px;
+      background: var(--surface-soft);
+    }
+
+    .narrative-card {
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #ffffff;
+    }
+
+    .narrative-card b {
+      display: block;
+      font-size: 1.35rem;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .narrative-card span {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .chart-bars {
+      display: grid;
+      gap: 12px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 145px 1fr 58px;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .bar-label {
+      color: var(--ink);
+      font-size: 0.9rem;
+    }
+
+    .track {
+      height: 14px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: var(--surface-soft);
+    }
+
+    .bar {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: var(--bar-color, var(--teal));
+      transition: width 260ms ease-out;
+    }
+
+    .bar-value {
+      color: var(--muted);
+      text-align: right;
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .split-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .split {
+      min-height: 136px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+    }
+
+    .split b {
+      display: block;
+      font-size: 1.7rem;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .split span {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .donut-wrap {
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .donut {
+      --p1: 45%;
+      --p2: 68%;
+      --p3: 82%;
+      width: 180px;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background:
+        conic-gradient(
+          var(--teal) 0 var(--p1),
+          var(--blue) var(--p1) var(--p2),
+          var(--gold) var(--p2) var(--p3),
+          var(--coral) var(--p3) 100%
+        );
+      position: relative;
+      box-shadow: inset 0 0 0 1px rgba(23, 33, 31, 0.08);
+    }
+
+    .donut::after {
+      content: attr(data-center);
+      position: absolute;
+      inset: 42px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 1.6rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      box-shadow: inset 0 0 0 1px var(--line);
+    }
+
+    .legend {
+      display: grid;
+      gap: 10px;
+    }
+
+    .legend-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .legend-item:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .legend-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: var(--swatch, var(--teal));
+    }
+
+    .table-shell {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 980px;
+    }
+
+    caption {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    th,
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      color: var(--muted);
+      background: var(--surface-soft);
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      cursor: pointer;
+      transition: background 160ms ease;
+    }
+
+    tbody tr:hover,
+    tbody tr[aria-selected="true"] {
+      background: #f9fbf6;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .person {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 230px;
+    }
+
+    .person strong,
+    .person span {
+      display: block;
+    }
+
+    .person span {
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 4px 8px;
+      border-radius: var(--radius);
+      font-size: 0.82rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .status.good {
+      color: #265f30;
+      background: var(--green-weak);
+    }
+
+    .status.watch {
+      color: #7d5620;
+      background: var(--gold-weak);
+    }
+
+    .status.risk {
+      color: #8a3a32;
+      background: var(--coral-weak);
+    }
+
+    .employee-detail {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .compare-panel {
+      margin-bottom: 16px;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .compare-select {
+      min-width: 230px;
+      padding: 9px 34px 9px 10px;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #ffffff;
+      cursor: pointer;
+    }
+
+    .compare-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
+      gap: 16px;
+      padding: 18px;
+    }
+
+    .compare-bars {
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+
+    .compare-row {
+      display: grid;
+      grid-template-columns: 190px 1fr 92px;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .compare-name {
+      min-width: 0;
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .compare-name span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 500;
+    }
+
+    .compare-track {
+      height: 28px;
+      overflow: hidden;
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+    }
+
+    .compare-fill {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      min-width: 8px;
+      padding-right: 8px;
+      color: #ffffff;
+      border-radius: inherit;
+      background: var(--bar-color, var(--teal));
+      font-size: 0.78rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      transition: width 260ms ease-out;
+    }
+
+    .score-grid {
+      display: grid;
+      gap: 10px;
+    }
+
+    .score-card {
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #ffffff;
+    }
+
+    .score-card header {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .score-card strong,
+    .score-card span {
+      display: block;
+    }
+
+    .score-card span {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .score-ribbons {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .score-ribbon {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .score-ribbon::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: var(--score, 50%);
+      background: var(--score-color, var(--teal));
+    }
+
+    .profile {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .profile-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .profile-top img {
+      width: 72px;
+      height: 72px;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      object-fit: cover;
+      background: var(--surface-soft);
+    }
+
+    .profile h3 {
+      margin: 0;
+      font-size: 1.2rem;
+    }
+
+    .profile p {
+      margin: 4px 0 0;
+      color: var(--muted);
+    }
+
+    .mini-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .mini {
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+    }
+
+    .mini b {
+      display: block;
+      font-size: 1.35rem;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mini span {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .queue-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .queue-item {
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .queue-item header {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .queue-item h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .queue-item p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .queue-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .footer-note {
+      margin-top: 30px;
+      padding: 16px;
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @media (max-width: 1160px) {
+      .hero,
+      .insight-grid,
+      .employee-detail,
+      .visual-body,
+      .compare-body {
+        grid-template-columns: 1fr;
+      }
+
+      .graph-stage {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .filter-grid {
+        grid-template-columns: repeat(3, minmax(160px, 1fr));
+      }
+
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .queue-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .shell {
+        width: min(100% - 20px, 1480px);
+        padding-top: 10px;
+      }
+
+      .topbar,
+      .section-head,
+      .panel-head,
+      .visual-toolbar,
+      .compare-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .owner-chip {
+        width: 100%;
+      }
+
+      .filter-grid,
+      .kpi-grid,
+      .queue-grid,
+      .split-grid,
+      .mini-stats {
+        grid-template-columns: 1fr;
+      }
+
+      .owner-brief,
+      .risk-panel,
+      .panel,
+      .profile,
+      .queue-item {
+        padding: 14px;
+      }
+
+      .donut-wrap {
+        grid-template-columns: 1fr;
+      }
+
+      .donut {
+        width: min(220px, 100%);
+        margin: 0 auto;
+      }
+
+      .bar-row {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+
+      .compare-row {
+        grid-template-columns: 1fr;
+        gap: 7px;
+      }
+
+      .bar-value {
+        text-align: left;
+      }
+
+      .filters {
+        position: static;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+  <div class="shell">
+    <header class="topbar" aria-label="Dashboard header">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">DR</div>
+        <div>
+          <h1>Dealer Revenue Room</h1>
+          <p>Owner view for sales, service, customer risk, and team workload.</p>
+        </div>
+      </div>
+      <div class="owner-chip" aria-label="Current signed in owner">
+        <img src="https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=120&q=80" alt="Portrait of dealership owner Adam Lewandowski">
+        <div>
+          <strong>Adam Lewandowski</strong>
+          <span>Owner, Krakow Auto Group</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero" aria-labelledby="owner-brief-title">
+      <div class="owner-brief">
+        <p class="eyebrow">Owner cockpit</p>
+        <h2 id="owner-brief-title">Know where revenue is captured, delayed, or at risk.</h2>
+        <p>Filtered view across dealership communications, AI outcomes, appointments, sentiment, and employee workload.</p>
+        <div class="brief-actions">
+          <button class="button" type="button" data-jump="#attention">Review urgent queue</button>
+          <button class="button secondary" type="button" data-jump="#team">Open employee performance</button>
+        </div>
+      </div>
+
+      <aside class="risk-panel" aria-labelledby="risk-title">
+        <div class="panel-head">
+          <div>
+            <h3 id="risk-title">Needs owner attention</h3>
+            <small id="risk-context">Updated for the selected filters</small>
+          </div>
+          <span class="status risk" id="riskCount">0 open</span>
+        </div>
+        <div class="risk-list" id="riskList"></div>
+      </aside>
+    </section>
+
+    <form class="filters" aria-label="Dashboard filters">
+      <div class="filter-grid">
+        <div class="field">
+          <label for="periodFilter">Period</label>
+          <select id="periodFilter">
+            <option value="30">Last 30 days</option>
+            <option value="7">Last 7 days</option>
+            <option value="90">Quarter</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="departmentFilter">Department</label>
+          <select id="departmentFilter">
+            <option value="all">All departments</option>
+            <option value="service">Service</option>
+            <option value="sales">Sales</option>
+            <option value="parts">Parts</option>
+            <option value="finance">Finance and insurance</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="channelFilter">Channel</label>
+          <select id="channelFilter">
+            <option value="all">All channels</option>
+            <option value="phone">Phone</option>
+            <option value="sms">SMS</option>
+            <option value="chat">Chat</option>
+            <option value="email">Email</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="hoursFilter">Time window</label>
+          <select id="hoursFilter">
+            <option value="all">All hours</option>
+            <option value="business">Business hours</option>
+            <option value="after">After hours</option>
+            <option value="weekend">Weekend</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sentimentFilter">Sentiment</label>
+          <select id="sentimentFilter">
+            <option value="all">All sentiment</option>
+            <option value="positive">Positive</option>
+            <option value="neutral">Neutral</option>
+            <option value="negative">Negative</option>
+            <option value="urgent">Urgent risk</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="employeeFilter">Employee</label>
+          <select id="employeeFilter">
+            <option value="all">All employees</option>
+          </select>
+        </div>
+        <button class="ghost" type="button" id="resetFilters">Reset</button>
+      </div>
+      <div class="applied" id="appliedFilters" aria-live="polite"></div>
+    </form>
+
+    <main id="main" tabindex="-1">
+      <section aria-labelledby="top-kpis">
+        <div class="section-head">
+          <div>
+            <h2 id="top-kpis">Top owner KPIs</h2>
+            <p>The fastest read on demand, revenue protection, automation, customer risk, and team capacity.</p>
+          </div>
+          <span class="last-updated" id="updatedText">Updated now</span>
+        </div>
+
+        <div class="kpi-grid" id="kpiGrid" aria-live="polite"></div>
+      </section>
+
+      <section aria-labelledby="visual-analytics">
+        <div class="section-head">
+          <div>
+            <h2 id="visual-analytics">Visual analytics board</h2>
+            <p>Switch graph modes to inspect trend, department mix, channel outcome, or customer-risk concentration.</p>
+          </div>
+        </div>
+
+        <article class="panel visual-panel" aria-labelledby="owner-graph-title">
+          <div class="visual-toolbar">
+            <div>
+              <h3 id="owner-graph-title">Owner graph view</h3>
+              <small id="graphSubtitle">Performance trend across the selected period</small>
+            </div>
+            <div class="view-tabs" role="group" aria-label="Switch owner graph view">
+              <button class="view-tab" type="button" data-graph-view="trend" aria-pressed="true">Trend</button>
+              <button class="view-tab" type="button" data-graph-view="department" aria-pressed="false">Departments</button>
+              <button class="view-tab" type="button" data-graph-view="channel" aria-pressed="false">Channels</button>
+              <button class="view-tab" type="button" data-graph-view="risk" aria-pressed="false">Risk heatmap</button>
+            </div>
+          </div>
+          <div class="visual-body">
+            <div class="graph-stage" id="ownerGraph" role="img" aria-label="Switchable owner analytics chart"></div>
+            <aside class="graph-narrative" id="graphNarrative" aria-label="Graph highlights"></aside>
+          </div>
+        </article>
+      </section>
+
+      <section aria-labelledby="operating-picture">
+        <div class="section-head">
+          <div>
+            <h2 id="operating-picture">Dealership operating picture</h2>
+            <p>Where customers are contacting the dealership, why they contact, and what the AI resolves before staff intervene.</p>
+          </div>
+        </div>
+
+        <div class="insight-grid">
+          <article class="panel" aria-labelledby="intent-title">
+            <div class="panel-head">
+              <div>
+                <h3 id="intent-title">Top contact reasons</h3>
+                <small>Volume and outcome by customer intent</small>
+              </div>
+              <span class="status good" id="intentSolved">0% solved</span>
+            </div>
+            <div class="chart-bars" id="intentChart" role="img" aria-label="Top customer contact reasons by volume"></div>
+          </article>
+
+          <article class="panel" aria-labelledby="hours-title">
+            <div class="panel-head">
+              <div>
+                <h3 id="hours-title">Business hours vs off-hours</h3>
+                <small>Demand captured when staff coverage changes</small>
+              </div>
+            </div>
+            <div class="split-grid" id="hoursSplit"></div>
+          </article>
+        </div>
+      </section>
+
+      <section aria-labelledby="sentiment-picture">
+        <div class="section-head">
+          <div>
+            <h2 id="sentiment-picture">Customer sentiment and conversion</h2>
+            <p>Sentiment is treated as an operating signal: negative cases, recovery, and escalation pressure.</p>
+          </div>
+        </div>
+
+        <div class="insight-grid">
+          <article class="panel" aria-labelledby="sentiment-title">
+            <div class="panel-head">
+              <div>
+                <h3 id="sentiment-title">Sentiment mix</h3>
+                <small>Positive, neutral, negative, and urgent risk</small>
+              </div>
+            </div>
+            <div class="donut-wrap">
+              <div class="donut" id="sentimentDonut" data-center="0%" role="img" aria-label="Customer sentiment distribution"></div>
+              <div class="legend" id="sentimentLegend"></div>
+            </div>
+          </article>
+
+          <article class="panel" aria-labelledby="conversion-title">
+            <div class="panel-head">
+              <div>
+                <h3 id="conversion-title">Revenue path</h3>
+                <small>AI-influenced outcomes that matter to ownership</small>
+              </div>
+            </div>
+            <div class="chart-bars" id="conversionChart" role="img" aria-label="Revenue path outcomes"></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="team" aria-labelledby="team-title">
+        <div class="section-head">
+          <div>
+            <h2 id="team-title">Employee performance and workload</h2>
+            <p>Counts unique customers handled, active load, resolution time, sentiment risk, and revenue influence by person.</p>
+          </div>
+          <span class="last-updated">Click a row for detail</span>
+        </div>
+
+        <article class="panel compare-panel" aria-labelledby="employee-compare-title">
+          <div class="compare-toolbar">
+            <div>
+              <h3 id="employee-compare-title">Compare individuals across KPIs</h3>
+              <small>Use this to see who is carrying volume, who is fast, who is under risk, and who influences revenue.</small>
+            </div>
+            <label class="field" for="compareMetric">
+              <span>Compare KPI</span>
+              <select class="compare-select" id="compareMetric">
+                <option value="customers">Customers dealt</option>
+                <option value="active">Active load</option>
+                <option value="sla">SLA compliance</option>
+                <option value="resolution">Resolution speed</option>
+                <option value="negative">Negative sentiment cases</option>
+                <option value="revenue">Revenue influenced</option>
+              </select>
+            </label>
+          </div>
+          <div class="compare-body">
+            <div class="compare-bars" id="employeeCompareChart" role="img" aria-label="Employee comparison bar chart"></div>
+            <div class="score-grid" id="employeeScoreGrid" aria-label="Employee balanced scorecards"></div>
+          </div>
+        </article>
+
+        <div class="table-shell">
+          <table>
+            <caption>Employee performance over selected period</caption>
+            <thead>
+              <tr>
+                <th scope="col">Employee</th>
+                <th scope="col">Customers dealt</th>
+                <th scope="col">Active load</th>
+                <th scope="col">Avg resolution</th>
+                <th scope="col">SLA</th>
+                <th scope="col">Negative cases</th>
+                <th scope="col">Revenue influenced</th>
+                <th scope="col">Signal</th>
+              </tr>
+            </thead>
+            <tbody id="employeeRows"></tbody>
+          </table>
+        </div>
+
+        <div class="employee-detail" id="employeeDetail" aria-live="polite"></div>
+      </section>
+
+      <section id="attention" aria-labelledby="attention-title">
+        <div class="section-head">
+          <div>
+            <h2 id="attention-title">Manager attention queue</h2>
+            <p>High-risk customer issues, overdue handoffs, and unresolved revenue blockers for leadership follow-up.</p>
+          </div>
+        </div>
+        <div class="queue-grid" id="queueGrid"></div>
+      </section>
+    </main>
+
+    <footer class="footer-note">
+      Prototype data is synthetic. Revenue is shown as estimated until invoice, CRM, DMS, and appointment records are connected.
+    </footer>
+  </div>
+
+  <script>
+    const employees = [
+      {
+        id: "anna",
+        name: "Anna Nowak",
+        role: "Service Advisor",
+        department: "service",
+        branch: "Krakow",
+        avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=120&q=80",
+        customers: 146,
+        active: 42,
+        resolution: 260,
+        sla: 87,
+        negative: 14,
+        recovered: 9,
+        revenue: 46200,
+        handoffs: 31,
+        overdue: 6,
+        status: "watch"
+      },
+      {
+        id: "piotr",
+        name: "Piotr Kowalski",
+        role: "Sales Representative",
+        department: "sales",
+        branch: "Krakow",
+        avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=80",
+        customers: 82,
+        active: 27,
+        resolution: 145,
+        sla: 91,
+        negative: 3,
+        recovered: 2,
+        revenue: 188000,
+        handoffs: 19,
+        overdue: 4,
+        status: "good"
+      },
+      {
+        id: "marta",
+        name: "Marta Zielinska",
+        role: "BDC Coordinator",
+        department: "service",
+        branch: "Krakow",
+        avatar: "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=120&q=80",
+        customers: 214,
+        active: 35,
+        resolution: 96,
+        sla: 94,
+        negative: 6,
+        recovered: 5,
+        revenue: 73600,
+        handoffs: 42,
+        overdue: 8,
+        status: "good"
+      },
+      {
+        id: "tomasz",
+        name: "Tomasz Wisniewski",
+        role: "Service Manager",
+        department: "service",
+        branch: "Krakow",
+        avatar: "https://images.unsplash.com/photo-1568602471122-7832951cc4c5?auto=format&fit=crop&w=120&q=80",
+        customers: 74,
+        active: 21,
+        resolution: 310,
+        sla: 82,
+        negative: 18,
+        recovered: 10,
+        revenue: 51800,
+        handoffs: 28,
+        overdue: 9,
+        status: "risk"
+      },
+      {
+        id: "ewa",
+        name: "Ewa Mazur",
+        role: "Finance and Insurance",
+        department: "finance",
+        branch: "Krakow",
+        avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=120&q=80",
+        customers: 63,
+        active: 18,
+        resolution: 390,
+        sla: 86,
+        negative: 5,
+        recovered: 3,
+        revenue: 126000,
+        handoffs: 16,
+        overdue: 3,
+        status: "watch"
+      },
+      {
+        id: "marek",
+        name: "Marek Pawlak",
+        role: "Parts Specialist",
+        department: "parts",
+        branch: "Krakow",
+        avatar: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=120&q=80",
+        customers: 69,
+        active: 24,
+        resolution: 520,
+        sla: 78,
+        negative: 9,
+        recovered: 4,
+        revenue: 29800,
+        handoffs: 22,
+        overdue: 7,
+        status: "risk"
+      }
+    ];
+
+    const segments = [
+      { department: "service", channel: "phone", time: "business", sentiment: "neutral", intent: "Book service", count: 360, solved: 274, escalated: 51, revenue: 79200, appointments: 128, missed: 42, recovered: 31, hours: 58, employees: ["anna", "marta"] },
+      { department: "service", channel: "sms", time: "after", sentiment: "positive", intent: "Reschedule service", count: 118, solved: 96, escalated: 10, revenue: 15100, appointments: 42, missed: 34, recovered: 25, hours: 24, employees: ["marta"] },
+      { department: "service", channel: "phone", time: "business", sentiment: "negative", intent: "Repair status", count: 286, solved: 147, escalated: 102, revenue: 18400, appointments: 0, missed: 24, recovered: 12, hours: 70, employees: ["anna", "tomasz"] },
+      { department: "service", channel: "chat", time: "business", sentiment: "neutral", intent: "Warranty question", count: 74, solved: 24, escalated: 39, revenue: 9800, appointments: 8, missed: 0, recovered: 0, hours: 18, employees: ["tomasz"] },
+      { department: "parts", channel: "phone", time: "business", sentiment: "negative", intent: "Parts availability", count: 92, solved: 38, escalated: 41, revenue: 17600, appointments: 0, missed: 18, recovered: 9, hours: 23, employees: ["marek"] },
+      { department: "sales", channel: "phone", time: "business", sentiment: "positive", intent: "Buy new car", count: 104, solved: 51, escalated: 34, revenue: 244000, appointments: 12, missed: 16, recovered: 11, hours: 31, employees: ["piotr"] },
+      { department: "sales", channel: "sms", time: "after", sentiment: "neutral", intent: "Test drive request", count: 66, solved: 42, escalated: 14, revenue: 132000, appointments: 22, missed: 27, recovered: 20, hours: 16, employees: ["piotr"] },
+      { department: "sales", channel: "email", time: "business", sentiment: "neutral", intent: "Price or offer", count: 88, solved: 36, escalated: 35, revenue: 158000, appointments: 6, missed: 0, recovered: 0, hours: 28, employees: ["piotr", "ewa"] },
+      { department: "finance", channel: "email", time: "business", sentiment: "neutral", intent: "Leasing or insurance", count: 96, solved: 31, escalated: 49, revenue: 121000, appointments: 4, missed: 0, recovered: 0, hours: 33, employees: ["ewa"] },
+      { department: "service", channel: "sms", time: "weekend", sentiment: "urgent", intent: "Breakdown or towing", count: 31, solved: 8, escalated: 22, revenue: 12400, appointments: 7, missed: 11, recovered: 8, hours: 11, employees: ["tomasz", "anna"] },
+      { department: "service", channel: "phone", time: "after", sentiment: "negative", intent: "Complaint", count: 42, solved: 0, escalated: 42, revenue: 0, appointments: 0, missed: 15, recovered: 9, hours: 20, employees: ["tomasz"] },
+      { department: "service", channel: "email", time: "business", sentiment: "positive", intent: "Approve additional work", count: 55, solved: 31, escalated: 16, revenue: 38600, appointments: 0, missed: 0, recovered: 0, hours: 17, employees: ["anna"] },
+      { department: "sales", channel: "chat", time: "after", sentiment: "urgent", intent: "Delivery status", count: 28, solved: 7, escalated: 20, revenue: 42000, appointments: 0, missed: 7, recovered: 4, hours: 9, employees: ["piotr", "ewa"] },
+      { department: "service", channel: "phone", time: "weekend", sentiment: "neutral", intent: "Tire change", count: 143, solved: 116, escalated: 14, revenue: 28600, appointments: 57, missed: 39, recovered: 31, hours: 36, employees: ["marta"] }
+    ];
+
+    const queueItems = [
+      { id: "q1", department: "service", owner: "Tomasz Wisniewski", title: "Customer angry about repair status", detail: "Third contact about vehicle waiting for parts. Manager callback due today.", sentiment: "urgent", due: "18m overdue", value: "PLN 4,800" },
+      { id: "q2", department: "parts", owner: "Marek Pawlak", title: "Parts delay blocking service completion", detail: "Customer needs car before weekend travel. Status not confirmed.", sentiment: "negative", due: "42m", value: "PLN 2,100" },
+      { id: "q3", department: "sales", owner: "Piotr Kowalski", title: "High-intent buyer waiting for callback", detail: "Asked for test drive and leasing estimate after hours.", sentiment: "urgent", due: "11m", value: "PLN 178,000" },
+      { id: "q4", department: "finance", owner: "Ewa Mazur", title: "Insurance question before delivery", detail: "Customer wants confirmation before handover appointment.", sentiment: "neutral", due: "2h", value: "PLN 6,600" },
+      { id: "q5", department: "service", owner: "Anna Nowak", title: "Negative sentiment after price estimate", detail: "Customer wants explanation before approving additional work.", sentiment: "negative", due: "1h 20m", value: "PLN 3,400" },
+      { id: "q6", department: "service", owner: "Marta Zielinska", title: "Unconfirmed appointments at risk", detail: "Seven tomorrow appointments still not confirmed.", sentiment: "neutral", due: "today", value: "PLN 9,200" }
+    ];
+
+    const filters = {
+      period: document.getElementById("periodFilter"),
+      department: document.getElementById("departmentFilter"),
+      channel: document.getElementById("channelFilter"),
+      hours: document.getElementById("hoursFilter"),
+      sentiment: document.getElementById("sentimentFilter"),
+      employee: document.getElementById("employeeFilter")
+    };
+
+    const compareMetric = document.getElementById("compareMetric");
+
+    const state = {
+      selectedEmployee: "anna",
+      graphView: "trend",
+      compareMetric: "customers"
+    };
+
+    const money = new Intl.NumberFormat("pl-PL", {
+      style: "currency",
+      currency: "PLN",
+      maximumFractionDigits: 0
+    });
+
+    const numberFmt = new Intl.NumberFormat("en-US");
+
+    function periodFactor() {
+      const days = Number(filters.period.value);
+      if (days === 7) return 0.28;
+      if (days === 90) return 2.75;
+      return 1;
+    }
+
+    function isNegative(sentiment) {
+      return sentiment === "negative" || sentiment === "urgent";
+    }
+
+    function filteredSegments() {
+      return segments.filter((item) => {
+        if (filters.department.value !== "all" && item.department !== filters.department.value) return false;
+        if (filters.channel.value !== "all" && item.channel !== filters.channel.value) return false;
+        if (filters.hours.value !== "all" && item.time !== filters.hours.value) return false;
+        if (filters.sentiment.value !== "all" && item.sentiment !== filters.sentiment.value) return false;
+        if (filters.employee.value !== "all" && !item.employees.includes(filters.employee.value)) return false;
+        return true;
+      });
+    }
+
+    function filteredEmployees() {
+      const factor = periodFactor();
+      const activeSegments = filteredSegments();
+      const allowedIds = new Set(activeSegments.flatMap((segment) => segment.employees));
+      const hasConversationFilter = filters.channel.value !== "all" || filters.hours.value !== "all" || filters.sentiment.value !== "all";
+      return employees
+        .filter((employee) => filters.department.value === "all" || employee.department === filters.department.value)
+        .filter((employee) => filters.employee.value === "all" || employee.id === filters.employee.value)
+        .filter((employee) => !hasConversationFilter || allowedIds.has(employee.id))
+        .map((employee) => ({
+          ...employee,
+          visibilityRatio: employeeVisibilityRatio(employee.id, activeSegments),
+        }))
+        .map((employee) => ({
+          ...employee,
+          customersScaled: Math.max(1, Math.round(employee.customers * factor * employee.visibilityRatio)),
+          activeScaled: Math.max(0, Math.round(employee.active * Math.min(1.4, factor) * employee.visibilityRatio)),
+          revenueScaled: Math.round(employee.revenue * factor * employee.visibilityRatio),
+          negativeScaled: Math.max(0, Math.round(employee.negative * factor * employee.visibilityRatio)),
+          overdueScaled: Math.max(0, Math.round(employee.overdue * Math.min(1.2, factor) * employee.visibilityRatio))
+        }));
+    }
+
+    function employeeVisibilityRatio(employeeId, activeSegments) {
+      const department = employees.find((employee) => employee.id === employeeId)?.department;
+      const baseSegments = segments.filter((segment) => {
+        if (filters.department.value !== "all" && segment.department !== filters.department.value) return false;
+        if (filters.department.value === "all" && department && segment.department !== department) return false;
+        return segment.employees.includes(employeeId);
+      });
+      const baseLoad = baseSegments.reduce((sum, segment) => sum + segment.count / segment.employees.length, 0);
+      const activeLoad = activeSegments
+        .filter((segment) => segment.employees.includes(employeeId))
+        .reduce((sum, segment) => sum + segment.count / segment.employees.length, 0);
+      if (!baseLoad) return 1;
+      return Math.max(0.08, Math.min(1, activeLoad / baseLoad));
+    }
+
+    function aggregate() {
+      const factor = periodFactor();
+      const selected = filteredSegments();
+      const totals = selected.reduce((sum, item) => {
+        sum.count += item.count;
+        sum.solved += item.solved;
+        sum.escalated += item.escalated;
+        sum.revenue += item.revenue;
+        sum.appointments += item.appointments;
+        sum.missed += item.missed;
+        sum.recovered += item.recovered;
+        sum.hours += item.hours;
+        if (item.time === "after" || item.time === "weekend") sum.afterHours += item.count;
+        if (isNegative(item.sentiment)) sum.negative += item.count;
+        if (item.sentiment === "urgent") sum.urgent += item.count;
+        if (item.sentiment === "positive") sum.positive += item.count;
+        if (item.sentiment === "neutral") sum.neutral += item.count;
+        return sum;
+      }, {
+        count: 0,
+        solved: 0,
+        escalated: 0,
+        revenue: 0,
+        appointments: 0,
+        missed: 0,
+        recovered: 0,
+        hours: 0,
+        afterHours: 0,
+        negative: 0,
+        urgent: 0,
+        positive: 0,
+        neutral: 0
+      });
+
+      Object.keys(totals).forEach((key) => {
+        totals[key] = Math.round(totals[key] * factor);
+      });
+
+      totals.aiRate = totals.count ? Math.round((totals.solved / totals.count) * 100) : 0;
+      totals.negativeRate = totals.count ? Math.round((totals.negative / totals.count) * 100) : 0;
+      totals.recoveryRate = totals.negative ? Math.min(86, Math.round(54 + (totals.solved / Math.max(1, totals.count)) * 38)) : 0;
+      totals.uniqueCustomers = Math.max(0, Math.round(totals.count * 0.68));
+      totals.staffHours = Math.round(totals.hours * 0.74);
+      totals.managerQueue = Math.max(0, Math.round((totals.escalated * 0.18) + totals.urgent * 0.08));
+      return totals;
+    }
+
+    function formatMinutes(minutes) {
+      if (minutes < 60) return `${minutes}m`;
+      const hours = Math.floor(minutes / 60);
+      const mins = minutes % 60;
+      return mins ? `${hours}h ${mins}m` : `${hours}h`;
+    }
+
+    function fillEmployeeSelect() {
+      employees.forEach((employee) => {
+        const option = document.createElement("option");
+        option.value = employee.id;
+        option.textContent = employee.name;
+        filters.employee.append(option);
+      });
+    }
+
+    function renderFilters() {
+      const applied = document.getElementById("appliedFilters");
+      const labels = {
+        period: filters.period.options[filters.period.selectedIndex].text,
+        department: filters.department.options[filters.department.selectedIndex].text,
+        channel: filters.channel.options[filters.channel.selectedIndex].text,
+        hours: filters.hours.options[filters.hours.selectedIndex].text,
+        sentiment: filters.sentiment.options[filters.sentiment.selectedIndex].text,
+        employee: filters.employee.options[filters.employee.selectedIndex].text
+      };
+      applied.innerHTML = Object.entries(labels)
+        .filter(([key, value]) => key === "period" || !value.startsWith("All"))
+        .map(([key, value]) => `<span class="pill">${key.replace(/^\w/, (c) => c.toUpperCase())}: ${value}</span>`)
+        .join("");
+    }
+
+    function renderKpis() {
+      const totals = aggregate();
+      const kpis = [
+        {
+          title: "Revenue influenced",
+          value: money.format(totals.revenue),
+          sub: "Bookings, leads, approvals",
+          delta: "+18% vs prior period",
+          tone: "good",
+          accent: "var(--teal)",
+          visual: targetVisual(Math.min(100, Math.round((totals.revenue / 760000) * 100)), "PLN 760k target", "Revenue pace")
+        },
+        {
+          title: "Unique customers handled",
+          value: numberFmt.format(totals.uniqueCustomers),
+          sub: `${numberFmt.format(totals.count)} total interactions`,
+          delta: "+11% demand captured",
+          tone: "good",
+          accent: "var(--blue)",
+          visual: sparklineVisual([62, 70, 66, 78, 74, 88, 92], "Customer demand trend", "Today")
+        },
+        {
+          title: "AI autonomous resolution",
+          value: `${totals.aiRate}%`,
+          sub: `${numberFmt.format(totals.solved)} conversations solved`,
+          delta: "+7% workload relief",
+          tone: "good",
+          accent: "var(--green)",
+          visual: gaugeVisual(totals.aiRate, "Resolved by AI")
+        },
+        {
+          title: "Missed calls recovered",
+          value: numberFmt.format(totals.recovered),
+          sub: `${numberFmt.format(totals.missed)} missed calls detected`,
+          delta: "+24% recovery",
+          tone: "good",
+          accent: "var(--gold)",
+          visual: stackedVisual(totals.recovered, Math.max(0, totals.missed - totals.recovered), Math.max(1, totals.missed), "Recovered", "Still lost")
+        },
+        {
+          title: "Service appointments booked",
+          value: numberFmt.format(totals.appointments),
+          sub: "Confirmed or requested by AI",
+          delta: "+15% workshop demand",
+          tone: "good",
+          accent: "var(--teal)",
+          visual: appointmentVisual(totals.appointments, Math.max(1, totals.appointments + totals.managerQueue), "Booked", "Pending")
+        },
+        {
+          title: "After-hours captured",
+          value: numberFmt.format(totals.afterHours),
+          sub: "Evening, weekend, holiday",
+          delta: "+31% uncovered demand",
+          tone: "good",
+          accent: "var(--violet)",
+          visual: dayNightVisual(totals.count - totals.afterHours, totals.afterHours)
+        },
+        {
+          title: "Negative sentiment",
+          value: `${totals.negativeRate}%`,
+          sub: `${numberFmt.format(totals.negative)} risk conversations`,
+          delta: totals.negativeRate > 18 ? "Needs attention" : "Within watch range",
+          tone: totals.negativeRate > 18 ? "warn" : "good",
+          accent: "var(--coral)",
+          visual: riskVisual(totals.negativeRate, totals.urgent)
+        },
+        {
+          title: "Staff hours saved",
+          value: `${numberFmt.format(totals.staffHours)}h`,
+          sub: "Estimated manual work avoided",
+          delta: `${totals.managerQueue} owner-level open items`,
+          tone: totals.managerQueue > 20 ? "warn" : "good",
+          accent: "var(--blue)",
+          visual: capacityVisual(totals.staffHours, Math.max(1, totals.staffHours + totals.managerQueue * 3))
+        }
+      ];
+
+      document.getElementById("kpiGrid").innerHTML = kpis.map((item) => `
+        <article class="kpi" style="--accent: ${item.accent}">
+          <div class="kpi-title"><span>${item.title}</span><span aria-hidden="true">#</span></div>
+          <div class="kpi-value">${item.value}</div>
+          <div class="kpi-sub">${item.sub}</div>
+          <div class="kpi-visual">${item.visual}</div>
+          <span class="delta ${item.tone}">${item.delta}</span>
+        </article>
+      `).join("");
+    }
+
+    function targetVisual(percent, leftLabel, rightLabel) {
+      return `
+        <div>
+          <div class="target-track" aria-label="${rightLabel}: ${percent}%">
+            <span class="target-fill" style="--target: ${percent}%"></span>
+          </div>
+          <div class="visual-caption"><span>${rightLabel}</span><span>${percent}% · ${leftLabel}</span></div>
+        </div>
+      `;
+    }
+
+    function sparklineVisual(values, leftLabel, rightLabel) {
+      const max = Math.max(...values);
+      const min = Math.min(...values);
+      const width = 250;
+      const height = 86;
+      const points = values.map((value, index) => {
+        const x = 8 + (index / Math.max(1, values.length - 1)) * (width - 16);
+        const y = height - 12 - ((value - min) / Math.max(1, max - min)) * (height - 24);
+        return { x, y, value };
+      });
+      return `
+        <div>
+          <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${leftLabel}">
+            <path d="${areaPath(points, height - 8)}" fill="var(--blue)" opacity="0.14"></path>
+            <path d="${linePath(points)}" fill="none" stroke="var(--blue)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path>
+            ${points.map((point) => `<circle cx="${point.x}" cy="${point.y}" r="4.5" fill="var(--blue)" stroke="#fff" stroke-width="2"><title>${point.value}</title></circle>`).join("")}
+          </svg>
+          <div class="visual-caption"><span>${leftLabel}</span><span>${rightLabel}</span></div>
+        </div>
+      `;
+    }
+
+    function gaugeVisual(percent, label) {
+      const safe = Math.max(0, Math.min(100, percent));
+      const circumference = 226;
+      const offset = circumference - (safe / 100) * circumference;
+      return `
+        <div class="gauge-wrap">
+          <svg viewBox="0 0 120 120" role="img" aria-label="${label}: ${safe}%">
+            <circle cx="60" cy="60" r="36" fill="none" stroke="var(--surface-soft)" stroke-width="16"></circle>
+            <circle cx="60" cy="60" r="36" fill="none" stroke="var(--green)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}" transform="rotate(-90 60 60)"></circle>
+          </svg>
+          <span class="gauge-label">${safe}%</span>
+          <div class="visual-caption" style="width:100%"><span>${label}</span><span>Staff-free</span></div>
+        </div>
+      `;
+    }
+
+    function stackedVisual(good, risk, total, goodLabel, riskLabel) {
+      const goodPct = Math.round((good / Math.max(1, total)) * 100);
+      const riskPct = Math.max(0, 100 - goodPct);
+      return `
+        <div>
+          <div class="stacked-meter" style="--good: ${goodPct}%; --warn: 0%" aria-label="${goodLabel}: ${goodPct}%, ${riskLabel}: ${riskPct}%">
+            <span></span><span></span><span></span>
+          </div>
+          <div class="visual-caption"><span>${goodLabel} ${goodPct}%</span><span>${riskLabel} ${riskPct}%</span></div>
+        </div>
+      `;
+    }
+
+    function appointmentVisual(booked, total) {
+      const confirmedPct = Math.round((booked / Math.max(1, total)) * 100);
+      const pendingPct = Math.max(0, 100 - confirmedPct);
+      return `
+        <div>
+          <div class="stacked-meter" style="--good: ${confirmedPct}%; --warn: ${pendingPct}%" aria-label="Booked appointments ${confirmedPct} percent">
+            <span></span><span></span><span style="background: var(--surface-soft)"></span>
+          </div>
+          <div class="visual-caption"><span>Booked ${confirmedPct}%</span><span>Pending ${pendingPct}%</span></div>
+        </div>
+      `;
+    }
+
+    function dayNightVisual(day, night) {
+      const total = Math.max(1, day + night);
+      const nightPct = Math.round((night / total) * 100);
+      const dayPct = 100 - nightPct;
+      return `
+        <div>
+          <svg viewBox="0 0 250 82" role="img" aria-label="Business hours ${dayPct} percent, after-hours ${nightPct} percent">
+            <rect x="8" y="18" width="${Math.max(4, dayPct * 2.28)}" height="34" rx="8" fill="var(--teal)"></rect>
+            <rect x="${8 + Math.max(4, dayPct * 2.28)}" y="18" width="${Math.max(4, nightPct * 2.28)}" height="34" rx="8" fill="var(--violet)"></rect>
+            <text x="12" y="40" fill="#fff" font-size="13" font-weight="800">${dayPct}%</text>
+            <text x="204" y="40" fill="#fff" font-size="13" font-weight="800">${nightPct}%</text>
+          </svg>
+          <div class="visual-caption"><span>Business hours</span><span>After-hours</span></div>
+        </div>
+      `;
+    }
+
+    function riskVisual(negativeRate, urgent) {
+      const safe = Math.max(0, Math.min(100, negativeRate));
+      return `
+        <div>
+          <svg viewBox="0 0 250 82" role="img" aria-label="Negative sentiment risk ${safe} percent">
+            <rect x="8" y="30" width="234" height="18" rx="9" fill="var(--surface-soft)"></rect>
+            <rect x="8" y="30" width="${Math.max(6, safe * 2.34)}" height="18" rx="9" fill="${safe > 18 ? "var(--coral)" : "var(--gold)"}"></rect>
+            <line x1="50" y1="22" x2="50" y2="58" stroke="var(--green)" stroke-width="2"></line>
+            <line x1="92" y1="22" x2="92" y2="58" stroke="var(--gold)" stroke-width="2"></line>
+            <line x1="138" y1="22" x2="138" y2="58" stroke="var(--coral)" stroke-width="2"></line>
+          </svg>
+          <div class="visual-caption"><span>${urgent} urgent</span><span>${safe > 18 ? "above watch line" : "under watch line"}</span></div>
+        </div>
+      `;
+    }
+
+    function capacityVisual(saved, total) {
+      const pct = Math.round((saved / Math.max(1, total)) * 100);
+      return targetVisual(pct, "capacity recovered", "Advisor time saved");
+    }
+
+    function renderIntentChart() {
+      const factor = periodFactor();
+      const grouped = new Map();
+      filteredSegments().forEach((item) => {
+        const current = grouped.get(item.intent) || { count: 0, solved: 0, escalated: 0 };
+        current.count += item.count * factor;
+        current.solved += item.solved * factor;
+        current.escalated += item.escalated * factor;
+        grouped.set(item.intent, current);
+      });
+      const rows = [...grouped.entries()]
+        .map(([intent, values]) => ({ intent, ...values }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 7);
+      const max = Math.max(1, ...rows.map((row) => row.count));
+      const colors = ["var(--teal)", "var(--blue)", "var(--gold)", "var(--coral)", "var(--green)", "var(--violet)", "#6b7f3a"];
+
+      const solved = rows.reduce((sum, row) => sum + row.solved, 0);
+      const total = rows.reduce((sum, row) => sum + row.count, 0);
+      document.getElementById("intentSolved").textContent = `${total ? Math.round((solved / total) * 100) : 0}% solved`;
+      document.getElementById("intentChart").innerHTML = rows.length ? rows.map((row, index) => `
+        <div class="bar-row">
+          <div class="bar-label">${row.intent}</div>
+          <div class="track" aria-hidden="true"><div class="bar" style="--bar-color: ${colors[index]}; width: ${(row.count / max) * 100}%"></div></div>
+          <div class="bar-value">${numberFmt.format(Math.round(row.count))}</div>
+        </div>
+      `).join("") : `<p class="pill">No interactions match these filters.</p>`;
+    }
+
+    function renderHoursSplit() {
+      const factor = periodFactor();
+      const windows = [
+        { key: "business", label: "Business hours", color: "var(--teal)" },
+        { key: "after", label: "After hours", color: "var(--violet)" },
+        { key: "weekend", label: "Weekend", color: "var(--gold)" }
+      ];
+      const rows = windows.map((window) => {
+        const matching = filteredSegments().filter((item) => item.time === window.key);
+        const count = Math.round(matching.reduce((sum, item) => sum + item.count, 0) * factor);
+        const bookings = Math.round(matching.reduce((sum, item) => sum + item.appointments, 0) * factor);
+        const recovered = Math.round(matching.reduce((sum, item) => sum + item.recovered, 0) * factor);
+        return { ...window, count, bookings, recovered };
+      });
+      document.getElementById("hoursSplit").innerHTML = rows.map((row) => `
+        <div class="split" style="border-top: 5px solid ${row.color}">
+          <b>${numberFmt.format(row.count)}</b>
+          <span>${row.label} interactions</span>
+          <span>${numberFmt.format(row.bookings)} bookings · ${numberFmt.format(row.recovered)} recovered calls</span>
+        </div>
+      `).join("");
+    }
+
+    function renderSentiment() {
+      const totals = aggregate();
+      const total = Math.max(1, totals.count);
+      const sentiment = [
+        { label: "Positive", value: totals.positive, color: "var(--teal)" },
+        { label: "Neutral", value: totals.neutral, color: "var(--blue)" },
+        { label: "Negative", value: Math.max(0, totals.negative - totals.urgent), color: "var(--gold)" },
+        { label: "Urgent risk", value: totals.urgent, color: "var(--coral)" }
+      ];
+      const p1 = ((sentiment[0].value / total) * 100).toFixed(1);
+      const p2 = (((sentiment[0].value + sentiment[1].value) / total) * 100).toFixed(1);
+      const p3 = (((sentiment[0].value + sentiment[1].value + sentiment[2].value) / total) * 100).toFixed(1);
+      const donut = document.getElementById("sentimentDonut");
+      donut.style.setProperty("--p1", `${p1}%`);
+      donut.style.setProperty("--p2", `${p2}%`);
+      donut.style.setProperty("--p3", `${p3}%`);
+      donut.dataset.center = `${totals.recoveryRate}%`;
+      donut.setAttribute("aria-label", `Sentiment recovery rate ${totals.recoveryRate} percent`);
+      document.getElementById("sentimentLegend").innerHTML = sentiment.map((item) => `
+        <div class="legend-item">
+          <span class="legend-label"><span class="swatch" style="--swatch: ${item.color}"></span>${item.label}</span>
+          <strong class="num">${numberFmt.format(item.value)}</strong>
+        </div>
+      `).join("") + `
+        <div class="legend-item">
+          <span class="legend-label"><span class="swatch" style="--swatch: var(--green)"></span>Recovered sentiment</span>
+          <strong class="num">${totals.recoveryRate}%</strong>
+        </div>
+      `;
+    }
+
+    function renderConversionChart() {
+      const totals = aggregate();
+      const rows = [
+        { label: "Service appointments", value: totals.appointments, color: "var(--teal)" },
+        { label: "Recovered missed calls", value: totals.recovered, color: "var(--gold)" },
+        { label: "Human escalations", value: totals.escalated, color: "var(--blue)" },
+        { label: "Manager risk items", value: totals.managerQueue, color: "var(--coral)" },
+        { label: "Staff hours saved", value: totals.staffHours, color: "var(--green)" }
+      ];
+      const max = Math.max(1, ...rows.map((row) => row.value));
+      document.getElementById("conversionChart").innerHTML = rows.map((row) => `
+        <div class="bar-row">
+          <div class="bar-label">${row.label}</div>
+          <div class="track" aria-hidden="true"><div class="bar" style="--bar-color: ${row.color}; width: ${(row.value / max) * 100}%"></div></div>
+          <div class="bar-value">${numberFmt.format(row.value)}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderEmployees() {
+      const rows = filteredEmployees();
+      const tbody = document.getElementById("employeeRows");
+      if (!rows.find((employee) => employee.id === state.selectedEmployee) && rows[0]) {
+        state.selectedEmployee = rows[0].id;
+      }
+      tbody.innerHTML = rows.map((employee) => `
+        <tr tabindex="0" data-employee="${employee.id}" aria-selected="${employee.id === state.selectedEmployee}">
+          <td>
+            <div class="person">
+              <img src="${employee.avatar}" alt="Portrait of ${employee.name}">
+              <div>
+                <strong>${employee.name}</strong>
+                <span>${employee.role}</span>
+              </div>
+            </div>
+          </td>
+          <td class="num">${numberFmt.format(employee.customersScaled)}</td>
+          <td class="num">${numberFmt.format(employee.activeScaled)}</td>
+          <td class="num">${formatMinutes(employee.resolution)}</td>
+          <td class="num">${employee.sla}%</td>
+          <td class="num">${numberFmt.format(employee.negativeScaled)}</td>
+          <td class="num">${money.format(employee.revenueScaled)}</td>
+          <td><span class="status ${employee.status}">${employee.status === "good" ? "Healthy" : employee.status === "watch" ? "Watch" : "At risk"}</span></td>
+        </tr>
+      `).join("");
+
+      tbody.querySelectorAll("tr").forEach((row) => {
+        row.addEventListener("click", () => {
+          state.selectedEmployee = row.dataset.employee;
+          renderEmployees();
+        });
+        row.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            state.selectedEmployee = row.dataset.employee;
+            renderEmployees();
+          }
+        });
+      });
+      renderEmployeeDetail(rows);
+    }
+
+    function renderEmployeeDetail(rows) {
+      const selected = rows.find((employee) => employee.id === state.selectedEmployee) || rows[0];
+      const target = document.getElementById("employeeDetail");
+      if (!selected) {
+        target.innerHTML = `<div class="profile"><h3>No employee data</h3><p>Change filters to include employee performance.</p></div>`;
+        return;
+      }
+      target.innerHTML = `
+        <article class="profile">
+          <div class="profile-top">
+            <img src="${selected.avatar}" alt="Portrait of ${selected.name}">
+            <div>
+              <h3>${selected.name}</h3>
+              <p>${selected.role} · ${selected.branch}</p>
+            </div>
+          </div>
+          <div class="mini-stats">
+            <div class="mini"><b>${numberFmt.format(selected.customersScaled)}</b><span>Customers dealt</span></div>
+            <div class="mini"><b>${numberFmt.format(selected.activeScaled)}</b><span>Active customer load</span></div>
+            <div class="mini"><b>${formatMinutes(selected.resolution)}</b><span>Average resolution</span></div>
+            <div class="mini"><b>${selected.sla}%</b><span>SLA compliance</span></div>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Performance signal</h3>
+              <small>Volume, complexity, sentiment, and outcome for the selected period</small>
+            </div>
+            <span class="status ${selected.status}">${selected.status === "good" ? "Healthy" : selected.status === "watch" ? "Watch" : "At risk"}</span>
+          </div>
+          <div class="chart-bars">
+            ${metricBar("Customers dealt", selected.customersScaled, Math.max(1, Math.max(...rows.map((employee) => employee.customersScaled))), "var(--teal)")}
+            ${metricBar("Active load", selected.activeScaled, Math.max(1, Math.max(...rows.map((employee) => employee.activeScaled))), "var(--blue)")}
+            ${metricBar("Negative cases", selected.negativeScaled, Math.max(1, Math.max(...rows.map((employee) => employee.negativeScaled))), "var(--coral)")}
+            ${metricBar("Overdue handoffs", selected.overdueScaled, Math.max(1, Math.max(...rows.map((employee) => employee.overdueScaled))), "var(--gold)")}
+            ${metricBar("Revenue influenced", Math.round(selected.revenueScaled / 1000), Math.max(1, Math.max(...rows.map((employee) => Math.round(employee.revenueScaled / 1000)))), "var(--green)", "k PLN")}
+          </div>
+        </article>
+      `;
+    }
+
+    function metricBar(label, value, max, color, suffix = "") {
+      const width = Math.max(4, (value / max) * 100);
+      return `
+        <div class="bar-row">
+          <div class="bar-label">${label}</div>
+          <div class="track" aria-hidden="true"><div class="bar" style="--bar-color: ${color}; width: ${width}%"></div></div>
+          <div class="bar-value">${numberFmt.format(value)}${suffix}</div>
+        </div>
+      `;
+    }
+
+    function departmentLabel(key) {
+      return {
+        service: "Service",
+        sales: "Sales",
+        parts: "Parts",
+        finance: "Finance"
+      }[key] || key;
+    }
+
+    function channelLabel(key) {
+      return {
+        phone: "Phone",
+        sms: "SMS",
+        chat: "Chat",
+        email: "Email"
+      }[key] || key;
+    }
+
+    function groupedBy(key) {
+      const factor = periodFactor();
+      const grouped = new Map();
+      filteredSegments().forEach((item) => {
+        const groupKey = item[key];
+        const current = grouped.get(groupKey) || {
+          count: 0,
+          solved: 0,
+          escalated: 0,
+          revenue: 0,
+          appointments: 0,
+          negative: 0,
+          missed: 0,
+          recovered: 0
+        };
+        current.count += item.count * factor;
+        current.solved += item.solved * factor;
+        current.escalated += item.escalated * factor;
+        current.revenue += item.revenue * factor;
+        current.appointments += item.appointments * factor;
+        current.missed += item.missed * factor;
+        current.recovered += item.recovered * factor;
+        if (isNegative(item.sentiment)) current.negative += item.count * factor;
+        grouped.set(groupKey, current);
+      });
+      return [...grouped.entries()].map(([label, values]) => ({
+        label,
+        ...Object.fromEntries(Object.entries(values).map(([valueKey, value]) => [valueKey, Math.round(value)]))
+      }));
+    }
+
+    function linePath(points) {
+      return points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" ");
+    }
+
+    function areaPath(points, bottom) {
+      if (!points.length) return "";
+      return `${linePath(points)} L ${points[points.length - 1].x.toFixed(1)} ${bottom} L ${points[0].x.toFixed(1)} ${bottom} Z`;
+    }
+
+    function graphEmpty(message) {
+      return `
+        <div class="narrative-card">
+          <b>No data</b>
+          <span>${message}</span>
+        </div>
+      `;
+    }
+
+    function renderVisualAnalytics() {
+      document.querySelectorAll("[data-graph-view]").forEach((button) => {
+        button.setAttribute("aria-pressed", button.dataset.graphView === state.graphView ? "true" : "false");
+      });
+
+      if (state.graphView === "department") {
+        renderDepartmentGraph();
+      } else if (state.graphView === "channel") {
+        renderChannelGraph();
+      } else if (state.graphView === "risk") {
+        renderRiskHeatmap();
+      } else {
+        renderTrendGraph();
+      }
+    }
+
+    function renderTrendGraph() {
+      const totals = aggregate();
+      const labels = filters.period.value === "7"
+        ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        : filters.period.value === "90"
+          ? ["W1", "W3", "W5", "W7", "W9", "W11", "W13", "Now"]
+          : ["Day 1", "Day 5", "Day 10", "Day 15", "Day 20", "Day 25", "Today"];
+      const modifiers = [0.76, 0.88, 0.82, 1.04, 0.96, 1.12, 1.0, 1.18].slice(0, labels.length);
+      const series = [
+        { label: "Interactions", color: "var(--teal)", values: modifiers.map((m) => Math.round((totals.count / labels.length) * m)) },
+        { label: "Revenue k PLN", color: "var(--gold)", values: modifiers.map((m, i) => Math.round((totals.revenue / 1000 / labels.length) * (m + i * 0.025))) },
+        { label: "Risk cases", color: "var(--coral)", values: modifiers.map((m, i) => Math.max(1, Math.round((totals.negative / labels.length) * (1.18 - m * 0.18 + i * 0.015)))) }
+      ];
+      const allValues = series.flatMap((item) => item.values);
+      const max = Math.max(1, ...allValues);
+      const chart = { left: 54, top: 28, right: 32, bottom: 286, width: 650, height: 258 };
+      const innerWidth = chart.width - chart.left - chart.right;
+      const innerHeight = chart.bottom - chart.top;
+      const mapPoint = (value, index) => ({
+        x: chart.left + (innerWidth / Math.max(1, labels.length - 1)) * index,
+        y: chart.bottom - (value / max) * innerHeight
+      });
+
+      const paths = series.map((item) => {
+        const points = item.values.map(mapPoint);
+        return `
+          <path class="area-fill" d="${areaPath(points, chart.bottom)}" fill="${item.color}"></path>
+          <path class="line-path" d="${linePath(points)}" stroke="${item.color}"></path>
+          ${points.map((point, index) => `<circle class="graph-dot" cx="${point.x}" cy="${point.y}" r="5" fill="${item.color}"><title>${item.label}: ${item.values[index]}</title></circle>`).join("")}
+        `;
+      }).join("");
+
+      document.getElementById("graphSubtitle").textContent = "Trend comparison across interactions, revenue, and customer-risk cases";
+      document.getElementById("ownerGraph").innerHTML = `
+        <svg viewBox="0 0 650 310" aria-labelledby="trend-title trend-desc" role="img">
+          <title id="trend-title">Owner trend graph</title>
+          <desc id="trend-desc">Line chart comparing interactions, revenue in thousands of PLN, and risk cases over the selected period.</desc>
+          ${[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+            const y = chart.bottom - innerHeight * ratio;
+            return `<line class="graph-grid" x1="${chart.left}" y1="${y}" x2="${chart.width - chart.right}" y2="${y}"></line>`;
+          }).join("")}
+          <line class="graph-axis" x1="${chart.left}" y1="${chart.bottom}" x2="${chart.width - chart.right}" y2="${chart.bottom}"></line>
+          <line class="graph-axis" x1="${chart.left}" y1="${chart.top}" x2="${chart.left}" y2="${chart.bottom}"></line>
+          ${labels.map((label, index) => {
+            const x = chart.left + (innerWidth / Math.max(1, labels.length - 1)) * index;
+            return `<text class="graph-label" x="${x}" y="306" text-anchor="middle">${label}</text>`;
+          }).join("")}
+          ${paths}
+          ${series.map((item, index) => `
+            <g transform="translate(${chart.left + index * 150}, 12)">
+              <rect width="12" height="12" rx="3" fill="${item.color}"></rect>
+              <text class="graph-label" x="18" y="11">${item.label}</text>
+            </g>
+          `).join("")}
+        </svg>
+      `;
+      document.getElementById("graphNarrative").innerHTML = `
+        <div class="narrative-card"><b>${numberFmt.format(totals.count)}</b><span>Total interactions in selected scope</span></div>
+        <div class="narrative-card"><b>${money.format(totals.revenue)}</b><span>Estimated revenue influenced by AI-assisted workflows</span></div>
+        <div class="narrative-card"><b>${totals.negativeRate}%</b><span>Negative sentiment rate, including urgent-risk cases</span></div>
+      `;
+    }
+
+    function renderDepartmentGraph() {
+      const rows = groupedBy("department").sort((a, b) => b.revenue - a.revenue);
+      const max = Math.max(1, ...rows.map((row) => Math.max(row.count, Math.round(row.revenue / 1000), row.negative)));
+      const groupWidth = 132;
+      const startX = 76;
+      const baseY = 276;
+      const chartHeight = 220;
+      document.getElementById("graphSubtitle").textContent = "Grouped bars compare department volume, revenue influence, and negative sentiment";
+      document.getElementById("ownerGraph").innerHTML = rows.length ? `
+        <svg viewBox="0 0 650 315" aria-labelledby="dept-title dept-desc" role="img">
+          <title id="dept-title">Department comparison graph</title>
+          <desc id="dept-desc">Grouped bar chart for interactions, revenue in thousands of PLN, and negative sentiment cases by department.</desc>
+          ${[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+            const y = baseY - chartHeight * ratio;
+            return `<line class="graph-grid" x1="54" y1="${y}" x2="620" y2="${y}"></line>`;
+          }).join("")}
+          <line class="graph-axis" x1="54" y1="${baseY}" x2="620" y2="${baseY}"></line>
+          ${rows.map((row, index) => {
+            const x = startX + index * groupWidth;
+            const metrics = [
+              { value: row.count, color: "var(--teal)", label: "Interactions" },
+              { value: Math.round(row.revenue / 1000), color: "var(--gold)", label: "Revenue k PLN" },
+              { value: row.negative, color: "var(--coral)", label: "Negative cases" }
+            ];
+            return `
+              <g>
+                ${metrics.map((metric, metricIndex) => {
+                  const height = Math.max(6, (metric.value / max) * chartHeight);
+                  return `<rect class="graph-bar" x="${x + metricIndex * 28}" y="${baseY - height}" width="22" height="${height}" fill="${metric.color}"><title>${departmentLabel(row.label)} ${metric.label}: ${metric.value}</title></rect>`;
+                }).join("")}
+                <text class="graph-label" x="${x + 28}" y="303" text-anchor="middle">${departmentLabel(row.label)}</text>
+              </g>
+            `;
+          }).join("")}
+          ${[
+            { label: "Interactions", color: "var(--teal)" },
+            { label: "Revenue k PLN", color: "var(--gold)" },
+            { label: "Negative cases", color: "var(--coral)" }
+          ].map((item, index) => `
+            <g transform="translate(${58 + index * 150}, 12)">
+              <rect width="12" height="12" rx="3" fill="${item.color}"></rect>
+              <text class="graph-label" x="18" y="11">${item.label}</text>
+            </g>
+          `).join("")}
+        </svg>
+      ` : graphEmpty("No department data matches these filters.");
+      const top = rows[0];
+      document.getElementById("graphNarrative").innerHTML = top ? `
+        <div class="narrative-card"><b>${departmentLabel(top.label)}</b><span>Highest revenue influence in this filtered view</span></div>
+        <div class="narrative-card"><b>${numberFmt.format(top.count)}</b><span>Customer interactions handled by the leading department</span></div>
+        <div class="narrative-card"><b>${numberFmt.format(top.negative)}</b><span>Negative cases surfaced for management review</span></div>
+      ` : graphEmpty("Try broadening the filters.");
+    }
+
+    function renderChannelGraph() {
+      const rows = groupedBy("channel").sort((a, b) => b.count - a.count);
+      const max = Math.max(1, ...rows.map((row) => row.count));
+      document.getElementById("graphSubtitle").textContent = "Stacked channel outcomes show what was solved, escalated, or left pending";
+      document.getElementById("ownerGraph").innerHTML = rows.length ? `
+        <svg viewBox="0 0 650 315" aria-labelledby="channel-title channel-desc" role="img">
+          <title id="channel-title">Channel outcome graph</title>
+          <desc id="channel-desc">Horizontal stacked bar chart showing solved, escalated, and pending outcomes by channel.</desc>
+          ${rows.map((row, index) => {
+            const y = 54 + index * 58;
+            const scale = 460 / max;
+            const pending = Math.max(0, row.count - row.solved - row.escalated);
+            const solvedW = row.solved * scale;
+            const escalatedW = row.escalated * scale;
+            const pendingW = pending * scale;
+            return `
+              <g>
+                <text class="graph-label" x="34" y="${y + 20}">${channelLabel(row.label)}</text>
+                <rect class="graph-bar" x="150" y="${y}" width="${Math.max(2, solvedW)}" height="28" fill="var(--teal)"><title>Solved: ${row.solved}</title></rect>
+                <rect class="graph-bar" x="${150 + solvedW}" y="${y}" width="${Math.max(2, escalatedW)}" height="28" fill="var(--gold)"><title>Escalated: ${row.escalated}</title></rect>
+                <rect class="graph-bar" x="${150 + solvedW + escalatedW}" y="${y}" width="${Math.max(2, pendingW)}" height="28" fill="var(--coral)"><title>Pending: ${pending}</title></rect>
+                <text class="graph-value" x="${162 + solvedW + escalatedW + pendingW}" y="${y + 20}">${numberFmt.format(row.count)}</text>
+              </g>
+            `;
+          }).join("")}
+          ${[
+            { label: "Solved", color: "var(--teal)" },
+            { label: "Escalated", color: "var(--gold)" },
+            { label: "Pending/risk", color: "var(--coral)" }
+          ].map((item, index) => `
+            <g transform="translate(${150 + index * 130}, 20)">
+              <rect width="12" height="12" rx="3" fill="${item.color}"></rect>
+              <text class="graph-label" x="18" y="11">${item.label}</text>
+            </g>
+          `).join("")}
+        </svg>
+      ` : graphEmpty("No channel data matches these filters.");
+      const phone = rows.find((row) => row.label === "phone");
+      const best = rows[0];
+      document.getElementById("graphNarrative").innerHTML = `
+        <div class="narrative-card"><b>${best ? channelLabel(best.label) : "None"}</b><span>Highest volume channel under current filters</span></div>
+        <div class="narrative-card"><b>${phone ? numberFmt.format(phone.recovered) : "0"}</b><span>Recovered missed calls from phone-led demand</span></div>
+        <div class="narrative-card"><b>${rows.reduce((sum, row) => sum + row.escalated, 0)}</b><span>Total conversations escalated to staff</span></div>
+      `;
+    }
+
+    function renderRiskHeatmap() {
+      const factor = periodFactor();
+      const sentimentKeys = ["positive", "neutral", "negative", "urgent"];
+      const topIntents = [...new Set(filteredSegments().map((item) => item.intent))].slice(0, 6);
+      const matrix = topIntents.map((intent) => sentimentKeys.map((sentiment) => {
+        const value = filteredSegments()
+          .filter((item) => item.intent === intent && item.sentiment === sentiment)
+          .reduce((sum, item) => sum + item.count, 0);
+        return Math.round(value * factor);
+      }));
+      const max = Math.max(1, ...matrix.flat());
+      const colors = {
+        positive: [8, 118, 111],
+        neutral: [62, 111, 165],
+        negative: [159, 118, 34],
+        urgent: [201, 79, 69]
+      };
+      const cellColor = (sentiment, value) => {
+        const [r, g, b] = colors[sentiment];
+        const opacity = 0.14 + (value / max) * 0.8;
+        return `rgba(${r}, ${g}, ${b}, ${opacity.toFixed(2)})`;
+      };
+      document.getElementById("graphSubtitle").textContent = "Heatmap shows which contact reasons carry the most customer sentiment risk";
+      document.getElementById("ownerGraph").innerHTML = topIntents.length ? `
+        <svg viewBox="0 0 650 315" aria-labelledby="risk-title-svg risk-desc-svg" role="img">
+          <title id="risk-title-svg">Customer risk heatmap</title>
+          <desc id="risk-desc-svg">Heatmap comparing contact reasons against sentiment classes.</desc>
+          ${sentimentKeys.map((sentiment, index) => `<text class="graph-label" x="${210 + index * 98}" y="34" text-anchor="middle">${sentiment}</text>`).join("")}
+          ${topIntents.map((intent, rowIndex) => `
+            <text class="graph-label" x="26" y="${72 + rowIndex * 38}" dominant-baseline="middle">${intent}</text>
+            ${sentimentKeys.map((sentiment, colIndex) => {
+              const value = matrix[rowIndex][colIndex];
+              return `
+                <rect class="heat-cell" x="${166 + colIndex * 98}" y="${52 + rowIndex * 38}" width="78" height="28" fill="${cellColor(sentiment, value)}"><title>${intent} · ${sentiment}: ${value}</title></rect>
+                <text class="graph-value" x="${205 + colIndex * 98}" y="${71 + rowIndex * 38}" text-anchor="middle">${value || ""}</text>
+              `;
+            }).join("")}
+          `).join("")}
+        </svg>
+      ` : graphEmpty("No risk data matches these filters.");
+      const urgentTotal = matrix.reduce((sum, row) => sum + row[3], 0);
+      const negativeTotal = matrix.reduce((sum, row) => sum + row[2], 0);
+      const riskiestIndex = matrix.map((row) => row[2] + row[3]).reduce((best, value, index, list) => value > list[best] ? index : best, 0);
+      document.getElementById("graphNarrative").innerHTML = `
+        <div class="narrative-card"><b>${topIntents[riskiestIndex] || "None"}</b><span>Highest concentration of negative or urgent sentiment</span></div>
+        <div class="narrative-card"><b>${numberFmt.format(urgentTotal)}</b><span>Urgent-risk conversations in this view</span></div>
+        <div class="narrative-card"><b>${numberFmt.format(negativeTotal)}</b><span>Negative but non-urgent conversations</span></div>
+      `;
+    }
+
+    function compareValue(employee, metric) {
+      if (metric === "customers") return employee.customersScaled;
+      if (metric === "active") return employee.activeScaled;
+      if (metric === "sla") return employee.sla;
+      if (metric === "resolution") return employee.resolution;
+      if (metric === "negative") return employee.negativeScaled;
+      if (metric === "revenue") return employee.revenueScaled;
+      return employee.customersScaled;
+    }
+
+    function compareDisplay(value, metric) {
+      if (metric === "resolution") return formatMinutes(value);
+      if (metric === "sla") return `${value}%`;
+      if (metric === "revenue") return money.format(value);
+      return numberFmt.format(value);
+    }
+
+    function compareLabel(metric) {
+      return {
+        customers: "Customers dealt",
+        active: "Active load",
+        sla: "SLA compliance",
+        resolution: "Resolution speed",
+        negative: "Negative sentiment cases",
+        revenue: "Revenue influenced"
+      }[metric] || "Customers dealt";
+    }
+
+    function renderEmployeeComparison() {
+      const rows = filteredEmployees();
+      const metric = state.compareMetric;
+      const values = rows.map((employee) => compareValue(employee, metric));
+      const max = Math.max(1, ...values);
+      const min = Math.min(...values, max);
+      const sorted = rows
+        .map((employee) => ({ ...employee, compare: compareValue(employee, metric) }))
+        .sort((a, b) => metric === "resolution" ? a.compare - b.compare : b.compare - a.compare);
+
+      const colors = {
+        customers: "var(--teal)",
+        active: "var(--blue)",
+        sla: "var(--green)",
+        resolution: "var(--gold)",
+        negative: "var(--coral)",
+        revenue: "var(--violet)"
+      };
+
+      document.getElementById("employeeCompareChart").innerHTML = sorted.length ? sorted.map((employee) => {
+        const width = metric === "resolution"
+          ? Math.max(8, ((max - employee.compare + min) / Math.max(1, max)) * 100)
+          : Math.max(8, (employee.compare / max) * 100);
+        return `
+          <div class="compare-row">
+            <div class="compare-name">${employee.name}<span>${employee.role}</span></div>
+            <div class="compare-track" aria-hidden="true">
+              <div class="compare-fill" style="--bar-color: ${colors[metric]}; width: ${width}%">${metric === "sla" ? employee.compare + "%" : ""}</div>
+            </div>
+            <div class="bar-value">${compareDisplay(employee.compare, metric)}</div>
+          </div>
+        `;
+      }).join("") : graphEmpty("No employee data matches these filters.");
+
+      document.getElementById("employeeScoreGrid").innerHTML = sorted.slice(0, 4).map((employee) => {
+        const scoreParts = balancedScores(employee, rows);
+        return `
+          <article class="score-card">
+            <header>
+              <div><strong>${employee.name}</strong><span>${employee.role}</span></div>
+              <span class="status ${employee.status}">${employee.status === "good" ? "Healthy" : employee.status === "watch" ? "Watch" : "At risk"}</span>
+            </header>
+            <div class="score-ribbons" aria-label="${employee.name} balanced KPI score">
+              ${scoreParts.map((score) => `<span class="score-ribbon" title="${score.label}: ${score.value}" style="--score: ${score.value}%; --score-color: ${score.color}"></span>`).join("")}
+            </div>
+            <span>${compareLabel(metric)}: ${compareDisplay(employee.compare, metric)}</span>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function balancedScores(employee, rows) {
+      const maxOf = (key) => Math.max(1, ...rows.map((row) => row[key]));
+      const resolutionMax = maxOf("resolution");
+      return [
+        { label: "Customers", value: Math.round((employee.customersScaled / maxOf("customersScaled")) * 100), color: "var(--teal)" },
+        { label: "SLA", value: employee.sla, color: "var(--green)" },
+        { label: "Speed", value: Math.max(8, Math.round(((resolutionMax - employee.resolution) / resolutionMax) * 100)), color: "var(--gold)" },
+        { label: "Low risk", value: Math.max(8, 100 - Math.round((employee.negativeScaled / maxOf("negativeScaled")) * 100)), color: "var(--coral)" },
+        { label: "Revenue", value: Math.round((employee.revenueScaled / maxOf("revenueScaled")) * 100), color: "var(--violet)" }
+      ];
+    }
+
+    function renderQueue() {
+      const department = filters.department.value;
+      const sentiment = filters.sentiment.value;
+      const selected = queueItems.filter((item) => {
+        if (department !== "all" && item.department !== department) return false;
+        if (sentiment !== "all" && item.sentiment !== sentiment) return false;
+        if (filters.employee.value !== "all") {
+          const employee = employees.find((person) => person.id === filters.employee.value);
+          if (!employee || item.owner !== employee.name) return false;
+        }
+        return true;
+      });
+
+      document.getElementById("queueGrid").innerHTML = selected.length ? selected.map((item) => `
+        <article class="queue-item">
+          <header>
+            <h3>${item.title}</h3>
+            <span class="status ${item.sentiment === "urgent" ? "risk" : item.sentiment === "negative" ? "watch" : "good"}">${item.sentiment === "urgent" ? "Urgent" : item.sentiment === "negative" ? "Negative" : "Open"}</span>
+          </header>
+          <p>${item.detail}</p>
+          <div class="queue-meta">
+            <span class="pill">${item.owner}</span>
+            <span class="pill">${item.due}</span>
+            <span class="pill">${item.value}</span>
+          </div>
+        </article>
+      `).join("") : `<article class="queue-item"><h3>No open risk items</h3><p>Change filters or review another time period.</p></article>`;
+
+      const risk = selected.filter((item) => item.sentiment === "urgent" || item.sentiment === "negative").slice(0, 4);
+      document.getElementById("riskCount").textContent = `${selected.length} open`;
+      document.getElementById("riskList").innerHTML = risk.length ? risk.map((item) => `
+        <div class="risk-item">
+          <span class="risk-dot" aria-hidden="true"></span>
+          <div><strong>${item.title}</strong><span>${item.owner} · ${item.due}</span></div>
+          <b>${item.value}</b>
+        </div>
+      `).join("") : `
+        <div class="risk-item">
+          <span class="risk-dot" style="background: var(--green); box-shadow: 0 0 0 4px rgba(83, 125, 69, 0.2)" aria-hidden="true"></span>
+          <div><strong>No urgent risk selected</strong><span>Filters are currently clean.</span></div>
+          <b>OK</b>
+        </div>
+      `;
+    }
+
+    function renderUpdatedText() {
+      const period = filters.period.options[filters.period.selectedIndex].text;
+      document.getElementById("updatedText").textContent = `${period} · refreshed ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    }
+
+    function renderAll() {
+      renderFilters();
+      renderKpis();
+      renderVisualAnalytics();
+      renderIntentChart();
+      renderHoursSplit();
+      renderSentiment();
+      renderConversionChart();
+      renderEmployeeComparison();
+      renderEmployees();
+      renderQueue();
+      renderUpdatedText();
+    }
+
+    Object.values(filters).forEach((select) => {
+      select.addEventListener("change", () => {
+        if (select === filters.employee && select.value !== "all") {
+          state.selectedEmployee = select.value;
+        }
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll("[data-graph-view]").forEach((button) => {
+      button.addEventListener("click", () => {
+        state.graphView = button.dataset.graphView;
+        renderVisualAnalytics();
+      });
+    });
+
+    compareMetric.addEventListener("change", () => {
+      state.compareMetric = compareMetric.value;
+      renderEmployeeComparison();
+    });
+
+    document.getElementById("resetFilters").addEventListener("click", () => {
+      filters.period.value = "30";
+      filters.department.value = "all";
+      filters.channel.value = "all";
+      filters.hours.value = "all";
+      filters.sentiment.value = "all";
+      filters.employee.value = "all";
+      compareMetric.value = "customers";
+      state.selectedEmployee = "anna";
+      state.graphView = "trend";
+      state.compareMetric = "customers";
+      renderAll();
+    });
+
+    document.querySelectorAll("[data-jump]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const target = document.querySelector(button.dataset.jump);
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+          target.setAttribute("tabindex", "-1");
+          target.focus({ preventScroll: true });
+        }
+      });
+    });
+
+    fillEmployeeSelect();
+    renderAll();
+  </script>
+</body>
+</html>

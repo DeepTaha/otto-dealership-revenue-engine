@@ -1,0 +1,2263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dealership Owner Dashboard — Sketch</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface-muted: #fafbfd;
+    --border: #e5e9ef;
+    --border-strong: #cfd6e0;
+    --text: #1a2332;
+    --text-muted: #6b7684;
+    --text-soft: #9aa4b2;
+    --ok: #10b981;
+    --ok-soft: #d1fae5;
+    --risk: #ef4444;
+    --risk-soft: #fee2e2;
+    --warn: #f59e0b;
+    --warn-soft: #fef3c7;
+    --ai: #6366f1;
+    --ai-soft: #e0e7ff;
+    --neutral: #94a3b8;
+    --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 6px rgba(15, 23, 42, 0.04);
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  /* ---------- Header ---------- */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+  }
+  .topbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-logo {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--ai), #818cf8);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 15px;
+  }
+  .brand-name { font-weight: 600; font-size: 15px; }
+  .brand-sub { font-size: 12px; color: var(--text-muted); }
+
+  .filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .filter-wrap { position: relative; }
+  .filter {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 12px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .filter:hover { border-color: var(--border-strong); }
+  .filter.active-filter { border-color: var(--ai); background: var(--ai-soft); }
+  .filter-label { color: var(--text-muted); font-size: 12px; }
+  .filter .caret { font-size: 9px; color: var(--text-soft); margin-left: 2px; }
+  .filter-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px;
+    min-width: 220px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+    z-index: 30;
+    display: none;
+  }
+  .filter-pop.open { display: block; }
+  .filter-pop .opt {
+    padding: 8px 10px;
+    font-size: 13px;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--text);
+  }
+  .filter-pop .opt:hover { background: var(--surface-muted); }
+  .filter-pop .opt.selected { background: var(--ai-soft); color: var(--ai); font-weight: 600; }
+  .filter-pop .divider { height: 1px; background: var(--border); margin: 6px 4px; }
+  .filter-pop .pop-title { padding: 6px 10px; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .filter-pop input[type="date"] { font-family: inherit; font-size: 12px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-muted); width: 100%; }
+  .filter-pop .range-row { display: flex; gap: 6px; padding: 0 6px 6px; }
+
+  .tabs {
+    display: flex; gap: 0;
+    margin-top: 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: -15px;
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--ai); font-weight: 600; }
+
+  /* ---------- Layout ---------- */
+  main { padding: 24px 28px 60px; max-width: 1440px; margin: 0 auto; }
+  .section-title { font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin: 28px 0 12px; font-weight: 600; }
+  .section-title:first-child { margin-top: 0; }
+
+  /* ---------- Hero grid ---------- */
+  .hero-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 1200px) { .hero-grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 760px)  { .hero-grid { grid-template-columns: repeat(2, 1fr); } }
+  .hero-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .hero-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 1100px) { .hero-grid.cols-4 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 900px)  { .hero-grid.cols-3 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px)  { .hero-grid.cols-4, .hero-grid.cols-3 { grid-template-columns: 1fr; } }
+
+  /* ---------- AI insights feed ---------- */
+  .insights-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .insights-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+    background: linear-gradient(90deg, rgba(99,102,241,0.05), rgba(99,102,241,0));
+  }
+  .insights-head-title { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .insights-head-sub { font-size: 12px; color: var(--text-muted); }
+  .insight {
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    gap: 14px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+  .insight:last-child { border-bottom: none; }
+  .insight:hover { background: var(--surface-muted); }
+  .insight-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
+  }
+  .insight-icon.risk { background: var(--risk-soft); color: var(--risk); }
+  .insight-icon.warn { background: var(--warn-soft); color: var(--warn); }
+  .insight-icon.ok   { background: var(--ok-soft);   color: var(--ok); }
+  .insight-icon.ai   { background: var(--ai-soft);   color: var(--ai); }
+  .insight-text { font-size: 13.5px; line-height: 1.45; }
+  .insight-text strong { color: var(--text); }
+  .insight-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+  .insight-action-btn {
+    padding: 6px 10px; background: var(--surface-muted); border: 1px solid var(--border);
+    border-radius: 6px; font-size: 12px; color: var(--text); cursor: pointer; font-family: inherit;
+  }
+  .insight-action-btn:hover { border-color: var(--border-strong); background: var(--surface); }
+
+  /* ---------- Headline AI tile (for most prominent money tile) ---------- */
+  .tile.ai-headline {
+    background: linear-gradient(135deg, #ffffff 0%, #eef0ff 100%);
+    border-color: #d4d8ff;
+  }
+
+  /* ---------- Outreach (outbound campaigns) ---------- */
+  .outreach-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .outreach-head {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(90deg, rgba(99,102,241,0.05), rgba(99,102,241,0));
+  }
+  .outreach-head-title { font-weight: 600; font-size: 15px; }
+  .outreach-head-sub { font-size: 12px; color: var(--text-muted); }
+  .outreach-row {
+    display: grid;
+    grid-template-columns: 220px 1fr 130px;
+    gap: 20px;
+    align-items: center;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .outreach-row:last-child { border-bottom: none; }
+  .outreach-row:hover { background: var(--surface-muted); }
+  .outreach-prog { display: flex; align-items: center; gap: 10px; }
+  .outreach-name { font-weight: 600; font-size: 13px; }
+  .outreach-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; line-height: 1.3; }
+  .outreach-bars { display: flex; flex-direction: column; gap: 4px; }
+  .outreach-stage {
+    display: grid;
+    grid-template-columns: 70px 1fr 110px;
+    gap: 10px;
+    align-items: center;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .stage-label { text-transform: uppercase; letter-spacing: 0.04em; font-size: 10px; font-weight: 600; }
+  .stage-track { height: 7px; background: var(--surface-muted); border-radius: 3px; border: 1px solid var(--border); overflow: hidden; }
+  .stage-fill { height: 100%; border-radius: 3px; }
+  .stage-count { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; color: var(--text); }
+  .outreach-outcome { text-align: right; }
+  .outreach-outcome-val { font-weight: 600; font-size: 14px; color: var(--ok); }
+  .outreach-outcome-val.neutral { color: var(--text); }
+  .outreach-outcome-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  @media (max-width: 1000px) {
+    .outreach-row { grid-template-columns: 1fr; gap: 10px; }
+    .outreach-outcome { text-align: left; }
+  }
+
+  .tile {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 148px;
+  }
+  .tile-head {
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .tile-title {
+    font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .tile-value { font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
+  .tile-sub { font-size: 12px; color: var(--text-muted); }
+  .tile-body { flex: 1; display: flex; align-items: flex-end; }
+
+  .delta {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 12px; font-weight: 600;
+    padding: 2px 7px; border-radius: 999px;
+  }
+  .delta.up { background: var(--ok-soft); color: var(--ok); }
+  .delta.down { background: var(--risk-soft); color: var(--risk); }
+  .delta.flat { background: #f1f3f7; color: var(--text-muted); }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 600;
+    padding: 2px 7px; border-radius: 4px;
+    background: var(--ai-soft); color: var(--ai);
+  }
+  .badge.risk { background: var(--risk-soft); color: var(--risk); }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+
+  /* ---------- Repeat customers counter ---------- */
+  .repeat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    display: flex;
+    gap: 32px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .repeat-main { display: flex; flex-direction: column; gap: 4px; min-width: 200px; }
+  .repeat-big { font-size: 38px; font-weight: 600; letter-spacing: -0.02em; }
+  .repeat-label { font-size: 13px; color: var(--text-muted); }
+  .repeat-toggle { display: flex; gap: 6px; padding: 3px; background: var(--surface-muted); border-radius: 8px; border: 1px solid var(--border); }
+  .repeat-toggle button {
+    background: transparent; border: none; padding: 7px 14px;
+    font-size: 13px; color: var(--text-muted); cursor: pointer; border-radius: 6px;
+  }
+  .repeat-toggle button.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(15,23,42,0.06); }
+  .repeat-split { display: flex; gap: 20px; }
+  .repeat-mini { display: flex; flex-direction: column; gap: 2px; padding-left: 20px; border-left: 1px solid var(--border); }
+  .repeat-mini-num { font-size: 20px; font-weight: 600; color: var(--ok); }
+  .repeat-mini-label { font-size: 12px; color: var(--text-muted); }
+
+  /* ---------- Risk queue ---------- */
+  .risk-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .risk-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .risk-head-title { font-weight: 600; font-size: 15px; }
+  .risk-row {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr 2fr auto;
+    gap: 16px; align-items: center;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .risk-row:last-child { border-bottom: none; }
+  .risk-row:hover { background: var(--surface-muted); }
+  .risk-name { font-weight: 600; font-size: 14px; }
+  .risk-meta { font-size: 12px; color: var(--text-muted); }
+  .risk-snippet { font-size: 13px; color: var(--text-muted); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .risk-action {
+    background: var(--ai); color: #fff; border: none; border-radius: 6px;
+    padding: 7px 12px; font-size: 12px; cursor: pointer; font-weight: 600;
+  }
+  .risk-action:hover { background: #4f52dd; }
+  .sentiment { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
+  .sentiment-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .sentiment.neg .sentiment-dot { background: var(--risk); }
+  .sentiment.neu .sentiment-dot { background: var(--warn); }
+  .sentiment.pos .sentiment-dot { background: var(--ok); }
+  .sentiment.neg { color: var(--risk); }
+  .sentiment.neu { color: var(--warn); }
+  .sentiment.pos { color: var(--ok); }
+
+  /* ---------- Charts shared ---------- */
+  .chart-wrap { display: flex; align-items: center; justify-content: center; }
+  .chart-row { display: flex; align-items: flex-end; gap: 6px; height: 60px; }
+  .bar { width: 12px; background: var(--ai); border-radius: 2px 2px 0 0; opacity: 0.65; }
+  .bar:last-child { opacity: 1; }
+
+  /* ---------- Contact reasons tab ---------- */
+  .two-col { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+  @media (max-width: 1100px) { .two-col { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px;
+  }
+  .card h3 { margin: 0 0 12px 0; font-size: 14px; font-weight: 600; }
+  .card .caption { color: var(--text-muted); font-size: 12px; margin-bottom: 14px; }
+
+  .cat-row {
+    display: grid; grid-template-columns: 150px 1fr 60px;
+    gap: 12px; align-items: center;
+    padding: 8px 0;
+  }
+  .cat-label { font-size: 13px; }
+  .cat-track { height: 18px; background: var(--surface-muted); border-radius: 4px; overflow: hidden; position: relative; border: 1px solid var(--border); }
+  .cat-fill-ai   { height: 100%; background: var(--ai); display: inline-block; }
+  .cat-fill-esc  { height: 100%; background: var(--warn); display: inline-block; }
+  .cat-fill-drop { height: 100%; background: var(--risk); display: inline-block; }
+  .cat-count { text-align: right; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+  .legend { display: flex; gap: 16px; margin-top: 12px; font-size: 12px; color: var(--text-muted); flex-wrap: wrap; }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .legend-sw { width: 10px; height: 10px; border-radius: 2px; }
+
+  .heatmap { display: grid; grid-template-columns: 160px repeat(3, 1fr); gap: 4px; }
+  .heatmap .h-head { font-size: 12px; color: var(--text-muted); padding: 6px 8px; }
+  .heatmap .h-cell {
+    padding: 10px 12px; border-radius: 4px;
+    font-size: 13px; font-variant-numeric: tabular-nums;
+  }
+  .heatmap .h-row-label { font-size: 13px; padding: 10px 8px; }
+
+  .placeholder {
+    background: var(--surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+    padding: 60px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  .hidden { display: none; }
+
+  .tile-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+  /* SLA gauge */
+  .sla-track { position: relative; height: 10px; background: var(--surface-muted); border-radius: 999px; border: 1px solid var(--border); margin-top: 10px; }
+  .sla-fill { height: 100%; border-radius: 999px; background: var(--ok); }
+  .sla-fill.miss { background: var(--risk); }
+  .sla-marker { position: absolute; top: -4px; width: 2px; height: 18px; background: var(--text); }
+
+  /* ---------- Funnel ---------- */
+  .funnel { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; align-items: stretch; }
+  .funnel.four { grid-template-columns: repeat(4, 1fr); }
+  .funnel-step {
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    position: relative;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .funnel-step .label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .funnel-step .value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .funnel-step .pct { font-size: 12px; color: var(--ok); font-weight: 600; }
+  .funnel-step .pct.warn { color: var(--warn); }
+  .funnel-step .pct.risk { color: var(--risk); }
+  .funnel-bar {
+    height: 6px; border-radius: 3px; margin-top: 6px;
+    background: var(--ai); opacity: 0.85;
+  }
+
+  /* ---------- Department cards ---------- */
+  .dept-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  @media (max-width: 1100px) { .dept-grid { grid-template-columns: repeat(2, 1fr); } }
+  .dept-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--ai);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 16px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .dept-card.ok { border-left-color: var(--ok); }
+  .dept-card.warn { border-left-color: var(--warn); }
+  .dept-card.risk { border-left-color: var(--risk); }
+  .dept-head { display: flex; align-items: center; justify-content: space-between; }
+  .dept-name { font-weight: 600; font-size: 15px; }
+  .dept-volume { font-size: 12px; color: var(--text-muted); }
+  .dept-metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; }
+  .dept-metric { display: flex; flex-direction: column; gap: 2px; }
+  .dept-metric .m-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .dept-metric .m-value { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dept-metric .m-sub { font-size: 11px; color: var(--text-muted); }
+
+  /* ---------- Comparison matrix ---------- */
+  .matrix { display: grid; grid-template-columns: 140px repeat(5, 1fr); gap: 4px; }
+  .matrix .m-head { font-size: 11px; color: var(--text-muted); padding: 8px 6px; text-transform: uppercase; letter-spacing: 0.04em; text-align: center; }
+  .matrix .m-row-label { font-size: 13px; padding: 12px 8px; font-weight: 600; display: flex; align-items: center; }
+  .matrix .m-cell {
+    padding: 12px 10px;
+    border-radius: 6px;
+    font-size: 14px; font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+    overflow: hidden;
+  }
+  .m-cell .m-cell-bar {
+    position: absolute; left: 0; bottom: 0; height: 3px;
+    background: currentColor; opacity: 0.6;
+  }
+  .m-cell.perf-high { background: #d1fae5; color: #047857; }
+  .m-cell.perf-mid  { background: #fef3c7; color: #b45309; }
+  .m-cell.perf-low  { background: #fee2e2; color: #b91c1c; }
+
+  /* ---------- Leaderboard ---------- */
+  .lb-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; }
+  .lb-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .lb-title { font-weight: 600; font-size: 14px; }
+  .lb-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .lb-table th { text-align: left; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; padding: 8px 8px; border-bottom: 1px solid var(--border); }
+  .lb-table td { padding: 10px 8px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  .lb-table tr:last-child td { border-bottom: none; }
+  .lb-table td.num { text-align: right; }
+  .lb-table .rank { width: 24px; height: 24px; border-radius: 50%; background: var(--surface-muted); color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px; }
+  .lb-table tr:nth-child(1) .rank { background: #fef3c7; color: #b45309; }
+  .lb-trend { font-size: 12px; font-weight: 600; }
+  .lb-trend.up { color: var(--ok); }
+  .lb-trend.down { color: var(--risk); }
+  .lb-trend.flat { color: var(--text-muted); }
+  .lb-sentiment { display: inline-flex; align-items: center; gap: 6px; }
+  .lb-sentiment .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* ---------- Radar ---------- */
+  .radar-layout {
+    display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 24px; align-items: center; margin-top: 12px;
+  }
+  @media (max-width: 900px) { .radar-layout { grid-template-columns: 1fr; } }
+  .radar-toggle {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+    cursor: pointer; background: var(--surface);
+    transition: all 0.15s;
+  }
+  .radar-toggle:hover { border-color: var(--border-strong); }
+  .radar-toggle input[type="checkbox"] { accent-color: var(--c); width: 16px; height: 16px; margin: 0; cursor: pointer; }
+  .radar-toggle .name { font-weight: 600; font-size: 14px; color: var(--c); min-width: 80px; }
+  .radar-toggle .shape { font-size: 12px; color: var(--text-muted); }
+  .radar-toggle:has(input:not(:checked)) { background: var(--surface-muted); opacity: 0.55; }
+  .radar-toggle:has(input:not(:checked)) .name { color: var(--text-muted); }
+  .radar-hidden { display: none !important; }
+
+  /* ---------- Scatter ---------- */
+  .scatter-card { padding: 20px; }
+  .scatter-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); margin-top: 10px; }
+
+  /* ---------- Sortable leaderboard ---------- */
+  .lb2-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; }
+  .lb2-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
+  .lb2-title { font-weight: 600; font-size: 14px; }
+  .lb2-sorts { display: flex; gap: 4px; flex-wrap: wrap; }
+  .lb2-sort {
+    padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
+    font-size: 11px; color: var(--text-muted); cursor: pointer; font-family: inherit;
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .lb2-sort:hover { border-color: var(--border-strong); color: var(--text); }
+  .lb2-sort.active { background: var(--ai); color: #fff; border-color: var(--ai); font-weight: 600; }
+  .lb2-list { display: flex; flex-direction: column; gap: 8px; }
+  .lb2-row {
+    display: grid;
+    grid-template-columns: 36px 1fr 2fr 80px;
+    gap: 14px; align-items: center;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+  .lb2-row:nth-child(1) { border-left: 3px solid var(--ok); }
+  .lb2-row:nth-child(2) { border-left: 3px solid var(--neutral); }
+  .lb2-row:nth-child(3) { border-left: 3px solid var(--neutral); }
+  .lb2-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 600; font-size: 12px; color: #fff; background: var(--ai);
+  }
+  .lb2-avatar.svc { background: #10b981; }
+  .lb2-avatar.sal { background: #6366f1; }
+  .lb2-avatar.tek { background: #0ea5a8; }
+  .lb2-name { font-size: 13px; font-weight: 600; }
+  .lb2-role { font-size: 11px; color: var(--text-muted); }
+  .lb2-bar-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 3px; }
+  .lb2-bar-label strong { color: var(--text); font-variant-numeric: tabular-nums; }
+  .lb2-bar-track { height: 6px; background: var(--surface-muted); border-radius: 3px; overflow: hidden; border: 1px solid var(--border); }
+  .lb2-bar-fill { height: 100%; background: var(--ai); border-radius: 3px; transition: width 0.35s ease; }
+  .lb2-meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .lb2-trend { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; justify-self: end; }
+  .lb2-trend.up { color: var(--ok); }
+  .lb2-trend.down { color: var(--risk); }
+  .lb2-trend.flat { color: var(--text-muted); }
+  .lb2-mini-spark { display: inline-block; vertical-align: middle; }
+
+  /* ---------- Staff attention ---------- */
+  .attn-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  .attn-head { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .attn-title { font-weight: 600; font-size: 15px; }
+  .attn-row {
+    display: grid;
+    grid-template-columns: 36px 1.3fr 1fr 1fr 1fr 80px;
+    gap: 14px; align-items: center;
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+  }
+  .attn-row:last-child { border-bottom: none; }
+  .attn-row.urgent { background: linear-gradient(90deg, #fff5f5 0%, #fff 40%); }
+  .attn-reason {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: 600;
+  }
+  .attn-reason.neg  { background: var(--risk-soft); color: var(--risk); }
+  .attn-reason.load { background: var(--warn-soft); color: var(--warn); }
+  .attn-reason.dec  { background: var(--ai-soft);  color: var(--ai); }
+  .attn-metric { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .attn-metric .mlabel { font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 2px; }
+  .attn-action { background: var(--ai); color: #fff; border: none; border-radius: 6px; padding: 7px 12px; font-size: 12px; cursor: pointer; font-weight: 600; font-family: inherit; }
+  .attn-action:hover { background: #4f52dd; }
+
+  /* ---------- Misc ---------- */
+  .three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 1100px) { .three-col { grid-template-columns: 1fr; } }
+  .metric-big { font-size: 32px; font-weight: 600; letter-spacing: -0.01em; }
+  .stack-bar {
+    display: flex; height: 22px; border-radius: 4px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-muted);
+  }
+  .stack-bar span { height: 100%; }
+
+  /* Chips / dept filter */
+  .chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .chip {
+    padding: 7px 14px; border-radius: 999px; font-size: 13px;
+    border: 1px solid var(--border); background: var(--surface); cursor: pointer; color: var(--text-muted);
+  }
+  .chip.active { background: var(--ai); color: #fff; border-color: var(--ai); font-weight: 600; }
+  .chip:hover:not(.active) { border-color: var(--border-strong); color: var(--text); }
+</style>
+</head>
+<body>
+
+<!-- ============ TOP BAR ============ -->
+<header class="topbar">
+  <div class="topbar-row">
+    <div class="brand">
+      <div class="brand-logo">R</div>
+      <div>
+        <div class="brand-name">Revenue Engine</div>
+        <div class="brand-sub">ASO Kraków — Owner view</div>
+      </div>
+    </div>
+    <div class="filters">
+      <div class="filter-wrap">
+        <button class="filter" data-filter="date">
+          <span class="filter-label">Date</span>
+          <span id="val-date">Last 30 days</span>
+          <span class="caret">▾</span>
+        </button>
+        <div class="filter-pop" data-pop="date">
+          <div class="pop-title">Quick ranges</div>
+          <div class="opt" data-val="Today">Today</div>
+          <div class="opt" data-val="Last 7 days">Last 7 days</div>
+          <div class="opt selected" data-val="Last 30 days">Last 30 days</div>
+          <div class="opt" data-val="This quarter">This quarter</div>
+          <div class="opt" data-val="Year to date">Year to date</div>
+          <div class="divider"></div>
+          <div class="pop-title">Custom range</div>
+          <div class="range-row">
+            <input type="date" value="2026-04-01"/>
+            <input type="date" value="2026-04-17"/>
+          </div>
+        </div>
+      </div>
+
+      <div class="filter-wrap">
+        <button class="filter" data-filter="dept">
+          <span class="filter-label">Dept</span>
+          <span id="val-dept">All</span>
+          <span class="caret">▾</span>
+        </button>
+        <div class="filter-pop" data-pop="dept">
+          <div class="opt selected" data-val="All">All departments</div>
+          <div class="opt" data-val="Service">Service</div>
+          <div class="opt" data-val="Sales">Sales</div>
+          <div class="opt" data-val="Parts">Parts</div>
+          <div class="opt" data-val="Body Shop">Body Shop</div>
+          <div class="opt" data-val="F&amp;I">F&amp;I</div>
+        </div>
+      </div>
+
+      <div class="filter-wrap">
+        <button class="filter" data-filter="channel">
+          <span class="filter-label">Channel</span>
+          <span id="val-channel">All</span>
+          <span class="caret">▾</span>
+        </button>
+        <div class="filter-pop" data-pop="channel">
+          <div class="opt selected" data-val="All">All channels</div>
+          <div class="opt" data-val="Voice">Voice</div>
+          <div class="opt" data-val="SMS">SMS</div>
+          <div class="opt" data-val="Email">Email (V1.5)</div>
+          <div class="opt" data-val="WhatsApp">WhatsApp (later)</div>
+        </div>
+      </div>
+
+      <div class="filter-wrap">
+        <button class="filter" data-filter="customer">
+          <span class="filter-label">Customer</span>
+          <span id="val-customer">All</span>
+          <span class="caret">▾</span>
+        </button>
+        <div class="filter-pop" data-pop="customer">
+          <div class="opt selected" data-val="All">All customers</div>
+          <div class="opt" data-val="B2C retail">B2C retail</div>
+          <div class="opt" data-val="B2B leasing">B2B leasing</div>
+          <div class="opt" data-val="Fleet">Fleet</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <div class="tab active" data-tab="overview">Overview</div>
+    <div class="tab" data-tab="contact">Contact Reasons</div>
+    <div class="tab" data-tab="ai">AI Performance</div>
+    <div class="tab" data-tab="retention">Retention &amp; Risk</div>
+    <div class="tab" data-tab="people">Departments &amp; People</div>
+  </nav>
+</header>
+
+<main>
+
+<!-- ============ OVERVIEW (HERO) ============ -->
+<section class="tab-panel" data-panel="overview">
+
+  <div class="section-title">Revenue the AI brought in · this month</div>
+  <div class="hero-grid cols-4">
+
+    <div class="tile ai-headline">
+      <div class="tile-head">
+        <div class="tile-title" style="color:var(--ai);">AI-attributable revenue · MTD</div>
+        <span class="badge">headline</span>
+      </div>
+      <div class="tile-value" style="color:var(--ai);">PLN 68k</div>
+      <div class="tile-body">
+        <svg viewBox="0 0 120 36" width="100%" height="36" aria-hidden="true">
+          <rect x="0"   y="10" width="18" height="20" fill="#6366f1" opacity="0.85"/>
+          <rect x="22"  y="16" width="18" height="14" fill="#6366f1" opacity="0.6"/>
+          <rect x="44"  y="8"  width="18" height="22" fill="#6366f1" opacity="0.85"/>
+          <rect x="66"  y="14" width="18" height="16" fill="#6366f1" opacity="0.6"/>
+          <rect x="88"  y="4"  width="18" height="26" fill="#6366f1"/>
+          <text x="6"   y="35" font-size="8" fill="#9aa4b2">after-hrs</text>
+          <text x="28"  y="35" font-size="8" fill="#9aa4b2">ovfl</text>
+          <text x="46"  y="35" font-size="8" fill="#9aa4b2">winback</text>
+          <text x="68"  y="35" font-size="8" fill="#9aa4b2">declined</text>
+          <text x="92"  y="35" font-size="8" fill="#9aa4b2">leasing</text>
+        </svg>
+      </div>
+      <div class="tile-sub">money the AI originated or rescued · 5 levers</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">Declined work rebooked</div><span class="badge">AI</span></div>
+      <div class="tile-value">124 <span style="font-size:14px;color:var(--text-muted);font-weight:400;">lines</span></div>
+      <div class="tile-body">
+        <svg viewBox="0 0 120 36" width="100%" height="36" aria-hidden="true">
+          <polyline points="0,30 15,26 30,24 45,20 60,18 75,14 90,12 105,10 120,8"
+                    fill="none" stroke="#10b981" stroke-width="2"/>
+          <polyline points="0,30 15,26 30,24 45,20 60,18 75,14 90,12 105,10 120,8 120,36 0,36"
+                    fill="rgba(16,185,129,0.08)" stroke="none"/>
+        </svg>
+      </div>
+      <div class="tile-sub"><strong>≈ PLN 228k</strong> recovered from "no thanks" customers</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">Customers won back</div><span class="badge">AI</span></div>
+      <div class="tile-value">74</div>
+      <div class="tile-body">
+        <svg viewBox="0 0 120 36" width="100%" height="36" aria-hidden="true">
+          <rect x="0"   y="18" width="14" height="12" fill="#10b981" opacity="0.5"/>
+          <rect x="18"  y="14" width="14" height="16" fill="#10b981" opacity="0.65"/>
+          <rect x="36"  y="12" width="14" height="18" fill="#10b981" opacity="0.75"/>
+          <rect x="54"  y="10" width="14" height="20" fill="#10b981" opacity="0.85"/>
+          <rect x="72"  y="6"  width="14" height="24" fill="#10b981"/>
+          <rect x="90"  y="4"  width="14" height="26" fill="#10b981"/>
+        </svg>
+      </div>
+      <div class="tile-sub">from the "stopped coming" pool · ≈ PLN 136k preserved</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">Revenue preserved · missed calls</div><span class="badge">AI</span></div>
+      <div class="tile-value">PLN 48k</div>
+      <div class="tile-body" style="align-items:flex-start;">
+        <div style="width:100%;">
+          <div class="sla-track"><div class="sla-fill" style="width:71%;background:var(--ai);"></div></div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">estimate — 154 recovered calls × avg conversion × avg ticket</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">How the AI is augmenting your workflows</div>
+  <div class="hero-grid cols-4">
+
+    <div class="tile">
+      <div class="tile-head">
+        <div class="tile-title">Inbound answered</div>
+        <span class="delta up">▲ 11pp</span>
+      </div>
+      <div class="tile-value">94%</div>
+      <div class="tile-body chart-wrap">
+        <svg viewBox="0 0 80 80" width="80" height="80" aria-hidden="true">
+          <circle cx="40" cy="40" r="32" fill="none" stroke="#e5e9ef" stroke-width="9"/>
+          <circle cx="40" cy="40" r="32" fill="none" stroke="#6366f1" stroke-width="9"
+                  stroke-dasharray="189 201" transform="rotate(-90 40 40)" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="tile-sub">was 83% before AI picked up overflow + after-hours</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head">
+        <div class="tile-title">After-hours calls caught</div>
+        <span class="badge">AI</span>
+      </div>
+      <div class="tile-value">218</div>
+      <div class="tile-body">
+        <svg viewBox="0 0 120 36" width="100%" height="36" aria-hidden="true">
+          <polyline points="0,30 15,28 30,27 45,22 60,20 75,18 90,14 105,11 120,8"
+                    fill="none" stroke="#6366f1" stroke-width="2"/>
+          <polyline points="0,30 15,28 30,27 45,22 60,20 75,18 90,14 105,11 120,8 120,36 0,36"
+                    fill="rgba(99,102,241,0.09)" stroke="none"/>
+        </svg>
+      </div>
+      <div class="tile-sub">would have rung out · 64 converted to bookings</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head">
+        <div class="tile-title">Autonomous resolution</div>
+        <span class="badge">AI</span>
+      </div>
+      <div class="tile-value">63%</div>
+      <div class="tile-body chart-wrap">
+        <svg viewBox="0 0 80 80" width="80" height="80" aria-hidden="true">
+          <circle cx="40" cy="40" r="32" fill="none" stroke="#e5e9ef" stroke-width="9"/>
+          <circle cx="40" cy="40" r="32" fill="none" stroke="#6366f1" stroke-width="9"
+                  stroke-dasharray="127 201" transform="rotate(-90 40 40)" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="tile-sub"><strong>≈ 146 staff hours saved</strong> · 30d</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head">
+        <div class="tile-title">Response speed · p95</div>
+        <span class="badge ok">SLA met</span>
+      </div>
+      <div class="tile-value">48 <span style="font-size:18px;color:var(--text-muted);">sec</span></div>
+      <div class="tile-body" style="align-items:flex-start;">
+        <div style="width:100%;">
+          <div class="sla-track">
+            <div class="sla-fill" style="width:80%"></div>
+            <div class="sla-marker" style="left:100%; transform:translateX(-2px);"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:4px;">
+            <span>0s</span><span>60s target</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">What the AI is hearing · customer signals</div>
+  <div class="hero-grid cols-3">
+
+    <div class="tile" style="border-color:var(--risk); background: linear-gradient(180deg, #fff, #fff5f5);">
+      <div class="tile-head">
+        <div class="tile-title" style="color:var(--risk);">Customers needing attention</div>
+        <span class="delta down">▲ 6</span>
+      </div>
+      <div class="tile-value" style="color:var(--risk);">14</div>
+      <div class="tile-body">
+        <svg viewBox="0 0 120 36" width="100%" height="36" aria-hidden="true">
+          <polyline points="0,30 15,28 30,26 45,24 60,22 75,18 90,16 105,12 120,10"
+                    fill="none" stroke="#ef4444" stroke-width="2"/>
+          <polyline points="0,30 15,28 30,26 45,24 60,22 75,18 90,16 105,12 120,10 120,36 0,36"
+                    fill="rgba(239,68,68,0.09)" stroke="none"/>
+        </svg>
+      </div>
+      <div class="tile-sub">AI flagged from sentiment + NPS · open the Retention tab</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">NPS · 30d</div><span class="delta up">▲ 4</span></div>
+      <div class="tile-value">+48</div>
+      <div class="tile-body">
+        <svg viewBox="0 0 120 36" width="100%" height="36" aria-hidden="true">
+          <polyline points="0,28 15,26 30,22 45,20 60,18 75,16 90,12 105,10 120,8"
+                    fill="none" stroke="#10b981" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="tile-sub">724 post-service surveys captured by AI</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">AI interaction sentiment</div><span class="delta up">▲ 3pp</span></div>
+      <div class="tile-value">78% <span style="font-size:14px;color:var(--text-muted);font-weight:400;">positive</span></div>
+      <div class="tile-body" style="align-items:flex-start;">
+        <div style="width:100%;">
+          <div class="stack-bar" style="height:12px;">
+            <span style="background:var(--ok);width:78%;"></span>
+            <span style="background:var(--warn);width:15%;"></span>
+            <span style="background:var(--risk);width:7%;"></span>
+          </div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">across 4,256 AI conversations</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Proactive outreach the AI is running <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--text-soft);">— outbound calls, SMS, email</span></div>
+  <div class="outreach-card">
+    <div class="outreach-head">
+      <div class="outreach-head-title">Outbound campaigns · last 30 days</div>
+      <div class="outreach-head-sub">3,306 total touches · 1,683 replies · 1,463 conversions</div>
+    </div>
+
+    <div class="outreach-row">
+      <div class="outreach-prog">
+        <div class="insight-icon ai">↻</div>
+        <div>
+          <div class="outreach-name">Next-service reminders</div>
+          <div class="outreach-desc">triggered by service-interval data · offers a booking slot</div>
+        </div>
+      </div>
+      <div class="outreach-bars">
+        <div class="outreach-stage">
+          <span class="stage-label">Sent</span>
+          <div class="stage-track"><div class="stage-fill" style="width:100%;background:var(--ai);"></div></div>
+          <span class="stage-count">1,284</span>
+        </div>
+        <div class="outreach-stage">
+          <span class="stage-label">Replied</span>
+          <div class="stage-track"><div class="stage-fill" style="width:54%;background:var(--ai);opacity:0.8;"></div></div>
+          <span class="stage-count">687 · 54%</span>
+        </div>
+        <div class="outreach-stage">
+          <span class="stage-label">Booked</span>
+          <div class="stage-track"><div class="stage-fill" style="width:40%;background:var(--ok);"></div></div>
+          <span class="stage-count">512 · 40%</span>
+        </div>
+      </div>
+      <div class="outreach-outcome">
+        <div class="outreach-outcome-val">≈ PLN 890k</div>
+        <div class="outreach-outcome-meta">appointments generated</div>
+      </div>
+    </div>
+
+    <div class="outreach-row">
+      <div class="outreach-prog">
+        <div class="insight-icon ok">★</div>
+        <div>
+          <div class="outreach-name">Post-service feedback ask</div>
+          <div class="outreach-desc">NPS micro-survey sent 24h after visit via SMS</div>
+        </div>
+      </div>
+      <div class="outreach-bars">
+        <div class="outreach-stage">
+          <span class="stage-label">Sent</span>
+          <div class="stage-track"><div class="stage-fill" style="width:100%;background:var(--ok);opacity:0.6;"></div></div>
+          <span class="stage-count">842</span>
+        </div>
+        <div class="outreach-stage">
+          <span class="stage-label">Replied</span>
+          <div class="stage-track"><div class="stage-fill" style="width:73%;background:var(--ok);opacity:0.85;"></div></div>
+          <span class="stage-count">618 · 73%</span>
+        </div>
+        <div class="outreach-stage">
+          <span class="stage-label">Scored</span>
+          <div class="stage-track"><div class="stage-fill" style="width:73%;background:var(--ok);"></div></div>
+          <span class="stage-count">618 surveys</span>
+        </div>
+      </div>
+      <div class="outreach-outcome">
+        <div class="outreach-outcome-val neutral">NPS +48</div>
+        <div class="outreach-outcome-meta">78% positive · 30d</div>
+      </div>
+    </div>
+
+    <div class="outreach-row">
+      <div class="outreach-prog">
+        <div class="insight-icon ai">↺</div>
+        <div>
+          <div class="outreach-name">Winback · customers who stopped coming</div>
+          <div class="outreach-desc">reached out when 90+ days overdue for service</div>
+        </div>
+      </div>
+      <div class="outreach-bars">
+        <div class="outreach-stage">
+          <span class="stage-label">Sent</span>
+          <div class="stage-track"><div class="stage-fill" style="width:100%;background:var(--ai);"></div></div>
+          <span class="stage-count">412</span>
+        </div>
+        <div class="outreach-stage">
+          <span class="stage-label">Replied</span>
+          <div class="stage-track"><div class="stage-fill" style="width:36%;background:var(--ai);opacity:0.8;"></div></div>
+          <span class="stage-count">148 · 36%</span>
+        </div>
+        <div class="outreach-stage">
+          <span class="stage-label">Rebooked</span>
+          <div class="stage-track"><div class="stage-fill" style="width:18%;background:var(--ok);"></div></div>
+          <span class="stage-count">74 · 18%</span>
+        </div>
+      </div>
+      <div class="outreach-outcome">
+        <div class="outreach-outcome-val">≈ PLN 136k</div>
+        <div class="outreach-outcome-meta">preserved</div>
+      </div>
+    </div>
+
+    <div class="outreach-row">
+      <div class="outreach-prog">
+        <div class="insight-icon ai">↷</div>
+        <div>
+          <div class="outreach-name">Declined-service follow-ups</div>
+          <div class="outreach-desc">rebooking offer 3–6 weeks after a "no thanks"</div>
+        </div>
+      </div>
+      <div class="outreach-bars">
+        <div class="outreach-stage">
+          <span class="stage-label">Sent</span>
+          <div class="stage-track"><div class="stage-fill" style="width:100%;background:var(--ai);"></div></div>
+          <span class="stage-count">518</span>
+        </div>
+        <div class="outreach-stage">
+          <span class="stage-label">Replied</span>
+          <div class="stage-track"><div class="stage-fill" style="width:41%;background:var(--ai);opacity:0.8;"></div></div>
+          <span class="stage-count">212 · 41%</span>
+        </div>
+        <div class="outreach-stage">
+          <span class="stage-label">Rebooked</span>
+          <div class="stage-track"><div class="stage-fill" style="width:24%;background:var(--ok);"></div></div>
+          <span class="stage-count">124 · 24%</span>
+        </div>
+      </div>
+      <div class="outreach-outcome">
+        <div class="outreach-outcome-val">≈ PLN 228k</div>
+        <div class="outreach-outcome-meta">recovered</div>
+      </div>
+    </div>
+
+    <div class="outreach-row">
+      <div class="outreach-prog">
+        <div class="insight-icon warn">⇆</div>
+        <div>
+          <div class="outreach-name">Leasing renewal outreach</div>
+          <div class="outreach-desc">contacted 9–12 months before contract maturity</div>
+        </div>
+      </div>
+      <div class="outreach-bars">
+        <div class="outreach-stage">
+          <span class="stage-label">Sent</span>
+          <div class="stage-track"><div class="stage-fill" style="width:100%;background:var(--warn);opacity:0.7;"></div></div>
+          <span class="stage-count">64</span>
+        </div>
+        <div class="outreach-stage">
+          <span class="stage-label">Replied</span>
+          <div class="stage-track"><div class="stage-fill" style="width:59%;background:var(--warn);"></div></div>
+          <span class="stage-count">38 · 59%</span>
+        </div>
+        <div class="outreach-stage">
+          <span class="stage-label">Engaged</span>
+          <div class="stage-track"><div class="stage-fill" style="width:19%;background:var(--ok);"></div></div>
+          <span class="stage-count">12 in pipeline</span>
+        </div>
+      </div>
+      <div class="outreach-outcome">
+        <div class="outreach-outcome-val neutral">Early</div>
+        <div class="outreach-outcome-meta">pipeline building</div>
+      </div>
+    </div>
+
+    <div class="outreach-row">
+      <div class="outreach-prog">
+        <div class="insight-icon ai">✚</div>
+        <div>
+          <div class="outreach-name">Post-warranty check-ins</div>
+          <div class="outreach-desc">retention touch at year 3 and 5 of ownership</div>
+        </div>
+      </div>
+      <div class="outreach-bars">
+        <div class="outreach-stage">
+          <span class="stage-label">Sent</span>
+          <div class="stage-track"><div class="stage-fill" style="width:100%;background:var(--ai);"></div></div>
+          <span class="stage-count">186</span>
+        </div>
+        <div class="outreach-stage">
+          <span class="stage-label">Replied</span>
+          <div class="stage-track"><div class="stage-fill" style="width:51%;background:var(--ai);opacity:0.8;"></div></div>
+          <span class="stage-count">94 · 51%</span>
+        </div>
+        <div class="outreach-stage">
+          <span class="stage-label">Rebooked</span>
+          <div class="stage-track"><div class="stage-fill" style="width:22%;background:var(--ok);"></div></div>
+          <span class="stage-count">41 · 22%</span>
+        </div>
+      </div>
+      <div class="outreach-outcome">
+        <div class="outreach-outcome-val">≈ PLN 78k</div>
+        <div class="outreach-outcome-meta">retained</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Loyalty the AI is maintaining <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--text-soft);">— toggle window</span></div>
+  <div class="repeat-card">
+    <div class="repeat-main">
+      <div class="repeat-big" id="repeat-big">486</div>
+      <div class="repeat-label">repeat customers · <span id="repeat-label-text">this month</span></div>
+    </div>
+    <div class="repeat-toggle" id="repeat-toggle">
+      <button data-win="week">Week</button>
+      <button data-win="month" class="active">Month</button>
+      <button data-win="quarter">Quarter</button>
+      <button data-win="custom">Custom…</button>
+    </div>
+    <div class="repeat-mini">
+      <div class="repeat-mini-num" id="repeat-positive">412</div>
+      <div class="repeat-mini-label">with positive intent</div>
+    </div>
+    <div class="repeat-mini">
+      <div class="repeat-mini-num" style="color:var(--text);" id="repeat-share">85%</div>
+      <div class="repeat-mini-label">positive share</div>
+    </div>
+  </div>
+
+  <div class="section-title">AI noticed these patterns this week <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--text-soft);">— deeper insights from calls, SMS, email</span></div>
+  <div class="insights-card">
+    <div class="insights-head">
+      <div class="insights-head-title"><span style="font-size:18px;">✦</span> Deeper insights the AI surfaced</div>
+      <div class="insights-head-sub">from analysis of 4,256 customer interactions · updated live</div>
+    </div>
+
+    <div class="insight">
+      <div class="insight-icon risk">↑</div>
+      <div>
+        <div class="insight-text"><strong>"Wait time" complaints up 34% this week</strong> — concentrated on Saturday mornings between 10am–1pm in Body Shop.</div>
+        <div class="insight-meta">Body Shop · 12 mentions · consider staffing up Saturday AM</div>
+      </div>
+      <button class="insight-action-btn">Inspect →</button>
+    </div>
+
+    <div class="insight">
+      <div class="insight-icon risk">◆</div>
+      <div>
+        <div class="insight-text"><strong>15 customers used pre-churn language</strong> ("other dealer", "quotes elsewhere", "thinking about switching") in the last 7 days.</div>
+        <div class="insight-meta">9 B2C retail · 6 B2B leasing · already merged into At-Risk queue</div>
+      </div>
+      <button class="insight-action-btn">Open queue →</button>
+    </div>
+
+    <div class="insight">
+      <div class="insight-icon warn">!</div>
+      <div>
+        <div class="insight-text"><strong>SMS reminder reply-rate dropped 8pp</strong> — reminder copy may have fatigued. 412 fewer confirmations than the trend expected.</div>
+        <div class="insight-meta">Channel: SMS · reminders only · A/B test new copy?</div>
+      </div>
+      <button class="insight-action-btn">Review copy →</button>
+    </div>
+
+    <div class="insight">
+      <div class="insight-icon ok">✓</div>
+      <div>
+        <div class="insight-text"><strong>Positive-sentiment spike on P. Nowak's afternoon calls</strong> (+0.6 vs team avg). His scripting could be shared with the advisor team.</div>
+        <div class="insight-meta">Service · 67 calls · example of what's working</div>
+      </div>
+      <button class="insight-action-btn">Share →</button>
+    </div>
+
+    <div class="insight">
+      <div class="insight-icon warn">?</div>
+      <div>
+        <div class="insight-text"><strong>Parts-availability calls are escalating more often</strong> (62% this week vs 54% prior). AI confidence threshold may need tuning, or the parts catalogue is out of date.</div>
+        <div class="insight-meta">Parts · review AI handoff quality</div>
+      </div>
+      <button class="insight-action-btn">Inspect →</button>
+    </div>
+
+    <div class="insight">
+      <div class="insight-icon ai">◈</div>
+      <div>
+        <div class="insight-text"><strong>Tuesday afternoons show a sentiment dip across Service</strong> — customers arriving between 3–5pm report feeling "rushed" 2.1× more often.</div>
+        <div class="insight-meta">Service · bay capacity pattern? advisor handoff?</div>
+      </div>
+      <button class="insight-action-btn">Inspect →</button>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============ CONTACT REASONS ============ -->
+<section class="tab-panel hidden" data-panel="contact">
+
+  <div class="section-title">Why are customers contacting us?</div>
+
+  <div class="two-col">
+
+    <!-- Top contact categories -->
+    <div class="card">
+      <h3>Top contact categories · last 30 days</h3>
+      <div class="caption">Split by resolution path — AI resolved · escalated · dropped</div>
+
+      <div class="cat-row">
+        <div class="cat-label">Status query</div>
+        <div class="cat-track">
+          <span class="cat-fill-ai"   style="width:88%;"></span><span class="cat-fill-esc" style="width:9%;"></span><span class="cat-fill-drop" style="width:3%;"></span>
+        </div>
+        <div class="cat-count">1,204</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Booking request</div>
+        <div class="cat-track">
+          <span class="cat-fill-ai" style="width:72%;"></span><span class="cat-fill-esc" style="width:24%;"></span><span class="cat-fill-drop" style="width:4%;"></span>
+        </div>
+        <div class="cat-count">908</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Reschedule / cancel</div>
+        <div class="cat-track">
+          <span class="cat-fill-ai" style="width:81%;"></span><span class="cat-fill-esc" style="width:15%;"></span><span class="cat-fill-drop" style="width:4%;"></span>
+        </div>
+        <div class="cat-count">612</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Price inquiry</div>
+        <div class="cat-track">
+          <span class="cat-fill-ai" style="width:54%;"></span><span class="cat-fill-esc" style="width:40%;"></span><span class="cat-fill-drop" style="width:6%;"></span>
+        </div>
+        <div class="cat-count">487</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Parts availability</div>
+        <div class="cat-track">
+          <span class="cat-fill-ai" style="width:38%;"></span><span class="cat-fill-esc" style="width:54%;"></span><span class="cat-fill-drop" style="width:8%;"></span>
+        </div>
+        <div class="cat-count">341</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Warranty / recall</div>
+        <div class="cat-track">
+          <span class="cat-fill-ai" style="width:22%;"></span><span class="cat-fill-esc" style="width:70%;"></span><span class="cat-fill-drop" style="width:8%;"></span>
+        </div>
+        <div class="cat-count">276</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Complaint</div>
+        <div class="cat-track">
+          <span class="cat-fill-ai" style="width:5%;"></span><span class="cat-fill-esc" style="width:86%;"></span><span class="cat-fill-drop" style="width:9%;"></span>
+        </div>
+        <div class="cat-count">134</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Billing / invoice</div>
+        <div class="cat-track">
+          <span class="cat-fill-ai" style="width:18%;"></span><span class="cat-fill-esc" style="width:76%;"></span><span class="cat-fill-drop" style="width:6%;"></span>
+        </div>
+        <div class="cat-count">118</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Other / unclassified</div>
+        <div class="cat-track">
+          <span class="cat-fill-ai" style="width:32%;"></span><span class="cat-fill-esc" style="width:52%;"></span><span class="cat-fill-drop" style="width:16%;"></span>
+        </div>
+        <div class="cat-count">76</div>
+      </div>
+
+      <div class="legend">
+        <span class="legend-item"><span class="legend-sw" style="background:var(--ai)"></span>AI resolved</span>
+        <span class="legend-item"><span class="legend-sw" style="background:var(--warn)"></span>Escalated to human</span>
+        <span class="legend-item"><span class="legend-sw" style="background:var(--risk)"></span>Dropped</span>
+      </div>
+    </div>
+
+    <!-- Category trend + heatmap -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <div class="card">
+        <h3>Category trend · last 8 weeks</h3>
+        <div class="caption">Stacked volume — status queries shrinking as AI handles more proactively</div>
+        <svg viewBox="0 0 360 140" width="100%" height="140" aria-hidden="true">
+          <!-- gridlines -->
+          <line x1="0" y1="30"  x2="360" y2="30"  stroke="#eef1f5"/>
+          <line x1="0" y1="70"  x2="360" y2="70"  stroke="#eef1f5"/>
+          <line x1="0" y1="110" x2="360" y2="110" stroke="#eef1f5"/>
+          <!-- lines -->
+          <polyline fill="none" stroke="#6366f1" stroke-width="2.2"
+                    points="0,40 45,42 90,46 135,52 180,60 225,66 270,72 315,80 360,90"/>
+          <polyline fill="none" stroke="#10b981" stroke-width="2.2"
+                    points="0,80 45,78 90,74 135,70 180,66 225,62 270,58 315,55 360,52"/>
+          <polyline fill="none" stroke="#f59e0b" stroke-width="2.2"
+                    points="0,100 45,104 90,98 135,106 180,102 225,96 270,92 315,88 360,86"/>
+          <polyline fill="none" stroke="#ef4444" stroke-width="2.2"
+                    points="0,120 45,118 90,120 135,116 180,118 225,114 270,112 315,108 360,104"/>
+        </svg>
+        <div class="legend">
+          <span class="legend-item"><span class="legend-sw" style="background:var(--ai)"></span>Status queries</span>
+          <span class="legend-item"><span class="legend-sw" style="background:var(--ok)"></span>Bookings</span>
+          <span class="legend-item"><span class="legend-sw" style="background:var(--warn)"></span>Price inquiries</span>
+          <span class="legend-item"><span class="legend-sw" style="background:var(--risk)"></span>Complaints</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Category × channel · volume share</h3>
+        <div class="caption">Darker shade = higher share within the row</div>
+        <div class="heatmap">
+          <div class="h-head"></div>
+          <div class="h-head" style="text-align:center;">Voice</div>
+          <div class="h-head" style="text-align:center;">SMS</div>
+          <div class="h-head" style="text-align:center;">Email (V1.5)</div>
+
+          <div class="h-row-label">Status query</div>
+          <div class="h-cell" style="background:#c7d2fe;text-align:center;">62%</div>
+          <div class="h-cell" style="background:#e0e7ff;text-align:center;">31%</div>
+          <div class="h-cell" style="background:#f4f4ff;text-align:center;">7%</div>
+
+          <div class="h-row-label">Booking request</div>
+          <div class="h-cell" style="background:#a5b4fc;text-align:center;">71%</div>
+          <div class="h-cell" style="background:#e0e7ff;text-align:center;">24%</div>
+          <div class="h-cell" style="background:#f4f4ff;text-align:center;">5%</div>
+
+          <div class="h-row-label">Reschedule / cancel</div>
+          <div class="h-cell" style="background:#e0e7ff;text-align:center;">28%</div>
+          <div class="h-cell" style="background:#a5b4fc;text-align:center;">66%</div>
+          <div class="h-cell" style="background:#f4f4ff;text-align:center;">6%</div>
+
+          <div class="h-row-label">Price inquiry</div>
+          <div class="h-cell" style="background:#c7d2fe;text-align:center;">54%</div>
+          <div class="h-cell" style="background:#e0e7ff;text-align:center;">38%</div>
+          <div class="h-cell" style="background:#f4f4ff;text-align:center;">8%</div>
+
+          <div class="h-row-label">Complaint</div>
+          <div class="h-cell" style="background:#818cf8;color:#fff;text-align:center;">88%</div>
+          <div class="h-cell" style="background:#f4f4ff;text-align:center;">9%</div>
+          <div class="h-cell" style="background:#f4f4ff;text-align:center;">3%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Placeholder tabs -->
+<section class="tab-panel hidden" data-panel="ai">
+
+  <div class="section-title">How is the AI performing?</div>
+
+  <div class="hero-grid">
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">Autonomous resolution</div><span class="delta up">▲ 6pp</span></div>
+      <div class="tile-value">63%</div>
+      <div class="tile-body chart-wrap">
+        <svg viewBox="0 0 80 80" width="80" height="80" aria-hidden="true">
+          <circle cx="40" cy="40" r="32" fill="none" stroke="#e5e9ef" stroke-width="9"/>
+          <circle cx="40" cy="40" r="32" fill="none" stroke="#6366f1" stroke-width="9"
+                  stroke-dasharray="127 201" transform="rotate(-90 40 40)" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="tile-sub">of 4,256 AI conversations</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">Staff hours saved · 30d</div><span class="badge ok">AI</span></div>
+      <div class="tile-value">146 h</div>
+      <div class="tile-body">
+        <svg viewBox="0 0 120 36" width="100%" height="36" aria-hidden="true">
+          <polyline points="0,30 15,27 30,24 45,22 60,18 75,15 90,12 105,9 120,6"
+                    fill="none" stroke="#10b981" stroke-width="2"/>
+          <polyline points="0,30 15,27 30,24 45,22 60,18 75,15 90,12 105,9 120,6 120,36 0,36"
+                    fill="rgba(16,185,129,0.09)" stroke="none"/>
+        </svg>
+      </div>
+      <div class="tile-sub">≈ PLN 21.9k labour-cost equivalent</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">Escalation rate</div><span class="delta up">▼ 4pp</span></div>
+      <div class="tile-value">37%</div>
+      <div class="tile-body">
+        <svg viewBox="0 0 120 36" width="100%" height="36" aria-hidden="true">
+          <polyline points="0,8 15,10 30,13 45,12 60,16 75,18 90,22 105,24 120,28"
+                    fill="none" stroke="#f59e0b" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="tile-sub">trending down — good</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">Avg AI sentiment</div><span class="delta up">▲ 0.3</span></div>
+      <div class="tile-value">4.3 <span style="font-size:16px;color:var(--text-muted);">/ 5</span></div>
+      <div class="tile-body chart-wrap">
+        <svg viewBox="0 0 120 60" width="120" height="60" aria-hidden="true">
+          <!-- gauge arc -->
+          <path d="M10,55 A50,50 0 0,1 110,55" fill="none" stroke="#e5e9ef" stroke-width="8"/>
+          <path d="M10,55 A50,50 0 0,1 96,21" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round"/>
+          <circle cx="96" cy="21" r="5" fill="#10b981"/>
+        </svg>
+      </div>
+      <div class="tile-sub">positive on 78% of interactions</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">Proactive messages sent</div><span class="badge">AI</span></div>
+      <div class="tile-value">3,142</div>
+      <div class="tile-body">
+        <svg viewBox="0 0 120 36" width="100%" height="36" aria-hidden="true">
+          <polyline points="0,26 15,22 30,24 45,18 60,16 75,14 90,10 105,8 120,6"
+                    fill="none" stroke="#6366f1" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="tile-sub">status updates + reminders (30d)</div>
+    </div>
+  </div>
+
+  <div class="section-title">Where AI carries its weight — and where it doesn't</div>
+  <div class="two-col">
+
+    <div class="card">
+      <h3>Autonomous resolution rate · by contact category</h3>
+      <div class="caption">Higher = AI handles end-to-end. Lower = human still needed.</div>
+
+      <div class="cat-row">
+        <div class="cat-label">Status query</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:92%;"></span></div>
+        <div class="cat-count">92%</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Reschedule / cancel</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:84%;"></span></div>
+        <div class="cat-count">84%</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Booking request</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:74%;"></span></div>
+        <div class="cat-count">74%</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">General info</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:68%;"></span></div>
+        <div class="cat-count">68%</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Price inquiry</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:54%;background:var(--warn);"></span></div>
+        <div class="cat-count">54%</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Parts availability</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:38%;background:var(--warn);"></span></div>
+        <div class="cat-count">38%</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Warranty / recall</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:22%;background:var(--risk);"></span></div>
+        <div class="cat-count">22%</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Complaint</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:5%;background:var(--risk);"></span></div>
+        <div class="cat-count">5%</div>
+      </div>
+
+      <div class="legend">
+        <span class="legend-item"><span class="legend-sw" style="background:var(--ai)"></span>Good (&gt;60%)</span>
+        <span class="legend-item"><span class="legend-sw" style="background:var(--warn)"></span>Borderline</span>
+        <span class="legend-item"><span class="legend-sw" style="background:var(--risk)"></span>Human needed</span>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <div class="card">
+        <h3>Why AI hands off to humans</h3>
+        <div class="caption">Top escalation reasons · last 30d</div>
+        <div class="cat-row">
+          <div class="cat-label">Technical complexity</div>
+          <div class="cat-track"><span class="cat-fill-ai" style="width:34%;background:var(--warn);"></span></div>
+          <div class="cat-count">34%</div>
+        </div>
+        <div class="cat-row">
+          <div class="cat-label">Customer-requested</div>
+          <div class="cat-track"><span class="cat-fill-ai" style="width:28%;background:var(--ai);"></span></div>
+          <div class="cat-count">28%</div>
+        </div>
+        <div class="cat-row">
+          <div class="cat-label">Cost threshold</div>
+          <div class="cat-track"><span class="cat-fill-ai" style="width:19%;background:var(--ai);"></span></div>
+          <div class="cat-count">19%</div>
+        </div>
+        <div class="cat-row">
+          <div class="cat-label">Negative sentiment</div>
+          <div class="cat-track"><span class="cat-fill-ai" style="width:12%;background:var(--risk);"></span></div>
+          <div class="cat-count">12%</div>
+        </div>
+        <div class="cat-row">
+          <div class="cat-label">Unclear intent</div>
+          <div class="cat-track"><span class="cat-fill-ai" style="width:7%;background:var(--neutral);"></span></div>
+          <div class="cat-count">7%</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Staff hours saved · by department (8-week trend)</h3>
+        <svg viewBox="0 0 360 120" width="100%" height="120" aria-hidden="true">
+          <line x1="0" y1="30"  x2="360" y2="30"  stroke="#eef1f5"/>
+          <line x1="0" y1="60"  x2="360" y2="60"  stroke="#eef1f5"/>
+          <line x1="0" y1="90"  x2="360" y2="90"  stroke="#eef1f5"/>
+          <polyline fill="none" stroke="#6366f1" stroke-width="2.4"
+                    points="0,72 45,66 90,62 135,54 180,48 225,42 270,36 315,30 360,24"/>
+          <polyline fill="none" stroke="#10b981" stroke-width="2.4"
+                    points="0,92 45,88 90,84 135,80 180,74 225,68 270,64 315,58 360,52"/>
+          <polyline fill="none" stroke="#f59e0b" stroke-width="2.4"
+                    points="0,104 45,100 90,98 135,94 180,92 225,88 270,86 315,82 360,78"/>
+        </svg>
+        <div class="legend">
+          <span class="legend-item"><span class="legend-sw" style="background:var(--ai)"></span>Service</span>
+          <span class="legend-item"><span class="legend-sw" style="background:var(--ok)"></span>Sales</span>
+          <span class="legend-item"><span class="legend-sw" style="background:var(--warn)"></span>Parts</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</section>
+<section class="tab-panel hidden" data-panel="retention">
+
+  <div class="section-title">How customers feel about us</div>
+
+  <div class="hero-grid cols-3">
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">NPS · 30d</div><span class="delta up">▲ 4</span></div>
+      <div class="tile-value">+48</div>
+      <div class="tile-body">
+        <svg viewBox="0 0 120 36" width="100%" height="36" aria-hidden="true">
+          <polyline points="0,28 15,26 30,22 45,20 60,18 75,16 90,12 105,10 120,8"
+                    fill="none" stroke="#10b981" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="tile-sub">from 724 post-service surveys</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">Customers needing attention</div><span class="delta down">▲ 6</span></div>
+      <div class="tile-value" style="color:var(--risk);">14</div>
+      <div class="tile-body">
+        <svg viewBox="0 0 120 36" width="100%" height="36" aria-hidden="true">
+          <polyline points="0,30 15,28 30,26 45,24 60,22 75,18 90,16 105,12 120,10"
+                    fill="none" stroke="#ef4444" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="tile-sub">rising — negative sentiment or low NPS</div>
+    </div>
+
+    <div class="tile">
+      <div class="tile-head"><div class="tile-title">Returning after warranty ends</div><span class="badge warn">Year 4</span></div>
+      <div class="tile-value">58%</div>
+      <div class="tile-body">
+        <svg viewBox="0 0 120 36" width="100%" height="36" aria-hidden="true">
+          <polyline points="0,8 20,10 40,12 60,16 80,20 100,24 120,28"
+                    fill="none" stroke="#f59e0b" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="tile-sub">of customers who bought here still service here · year 4</div>
+    </div>
+  </div>
+
+  <div class="section-title">Winning back customers who stopped coming</div>
+
+  <div class="card">
+    <div class="caption">A <strong>"lost" customer</strong> is someone who hasn't booked a service in 90+ days beyond their usual interval. The AI reaches out, and here's where they land.</div>
+    <div class="funnel" style="grid-template-columns:repeat(4,1fr);">
+      <div class="funnel-step">
+        <div class="label">Customers who stopped</div>
+        <div class="value" style="color:var(--warn);">412</div>
+        <div class="pct" style="color:var(--text-muted);">&nbsp;</div>
+        <div class="funnel-bar" style="width:100%;background:var(--warn);"></div>
+      </div>
+      <div class="funnel-step">
+        <div class="label">AI reached out</div>
+        <div class="value">412</div>
+        <div class="pct">100% contacted</div>
+        <div class="funnel-bar" style="width:100%;"></div>
+      </div>
+      <div class="funnel-step">
+        <div class="label">Replied / engaged</div>
+        <div class="value">148</div>
+        <div class="pct">36% replied</div>
+        <div class="funnel-bar" style="width:36%;"></div>
+      </div>
+      <div class="funnel-step">
+        <div class="label">Came back &amp; booked</div>
+        <div class="value" style="color:var(--ok);">74</div>
+        <div class="pct">18% won back</div>
+        <div class="funnel-bar" style="width:18%;background:var(--ok);"></div>
+      </div>
+    </div>
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);">
+      <span><strong style="color:var(--text);">74 customers recovered this month</strong> · would have been lost otherwise</span>
+      <span>≈ <strong style="color:var(--ok);">PLN 136k</strong> estimated revenue preserved</span>
+    </div>
+  </div>
+
+  <div class="section-title">Sentiment &amp; complaints</div>
+  <div class="two-col">
+
+    <div class="card">
+      <h3>Sentiment distribution · AI vs human interactions</h3>
+      <div class="caption">Based on transcript sentiment inference</div>
+
+      <div style="font-size:12px;color:var(--text-muted);margin:14px 0 4px 0;">AI interactions (4,256)</div>
+      <div class="stack-bar">
+        <span style="background:var(--ok);width:78%;"></span>
+        <span style="background:var(--warn);width:15%;"></span>
+        <span style="background:var(--risk);width:7%;"></span>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;display:flex;justify-content:space-between;">
+        <span>78% positive</span><span>15% neutral</span><span>7% negative</span>
+      </div>
+
+      <div style="font-size:12px;color:var(--text-muted);margin:18px 0 4px 0;">Human interactions (sampled, 842)</div>
+      <div class="stack-bar">
+        <span style="background:var(--ok);width:64%;"></span>
+        <span style="background:var(--warn);width:24%;"></span>
+        <span style="background:var(--risk);width:12%;"></span>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;display:flex;justify-content:space-between;">
+        <span>64% positive</span><span>24% neutral</span><span>12% negative</span>
+      </div>
+
+      <div class="legend">
+        <span class="legend-item"><span class="legend-sw" style="background:var(--ok)"></span>Positive</span>
+        <span class="legend-item"><span class="legend-sw" style="background:var(--warn)"></span>Neutral</span>
+        <span class="legend-item"><span class="legend-sw" style="background:var(--risk)"></span>Negative</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Complaint categories · 30d</h3>
+      <div class="cat-row">
+        <div class="cat-label">Wait time</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:68%;background:var(--risk);"></span></div>
+        <div class="cat-count">41</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Pricing</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:54%;background:var(--risk);"></span></div>
+        <div class="cat-count">32</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Communication</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:44%;background:var(--warn);"></span></div>
+        <div class="cat-count">27</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Quality of work</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:30%;background:var(--warn);"></span></div>
+        <div class="cat-count">18</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Staff behaviour</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:16%;background:var(--neutral);"></span></div>
+        <div class="cat-count">10</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Parts delay</div>
+        <div class="cat-track"><span class="cat-fill-ai" style="width:10%;background:var(--neutral);"></span></div>
+        <div class="cat-count">6</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Do customers stay after their warranty expires?</div>
+  <div class="card">
+    <div class="caption">For every 100 people who bought a new car here — how many are still bringing it in for service? Warranty covers years 1–3; the drop after year 3 is the biggest customer-loss moment in the whole business.</div>
+    <svg viewBox="0 0 600 160" width="100%" height="160" aria-hidden="true">
+      <line x1="0" y1="20"  x2="600" y2="20"  stroke="#eef1f5"/>
+      <line x1="0" y1="60"  x2="600" y2="60"  stroke="#eef1f5"/>
+      <line x1="0" y1="100" x2="600" y2="100" stroke="#eef1f5"/>
+      <line x1="0" y1="140" x2="600" y2="140" stroke="#e5e9ef"/>
+      <!-- Baseline curve -->
+      <polyline fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3"
+                points="0,30 100,40 200,55 300,85 400,110 500,128 600,138"/>
+      <!-- With AI curve (dotted projection past present) -->
+      <polyline fill="none" stroke="#10b981" stroke-width="2.5"
+                points="0,30 100,38 200,48 300,66 400,80 500,88 600,92"/>
+      <!-- Labels -->
+      <text x="0"   y="156" font-size="10" fill="#6b7684">Y1</text>
+      <text x="100" y="156" font-size="10" fill="#6b7684">Y2</text>
+      <text x="200" y="156" font-size="10" fill="#6b7684">Y3</text>
+      <text x="300" y="156" font-size="10" fill="#6b7684">Y4</text>
+      <text x="400" y="156" font-size="10" fill="#6b7684">Y5</text>
+      <text x="500" y="156" font-size="10" fill="#6b7684">Y6</text>
+      <text x="580" y="156" font-size="10" fill="#6b7684">Y7+</text>
+    </svg>
+    <div class="legend">
+      <span class="legend-item"><span class="legend-sw" style="background:var(--ok)"></span>Actual with AI outreach (projected)</span>
+      <span class="legend-item"><span class="legend-sw" style="background:var(--neutral)"></span>Industry baseline</span>
+    </div>
+  </div>
+
+  <div class="section-title">Full at-risk queue · 14 customers</div>
+  <div class="risk-card">
+    <div class="risk-row">
+      <div><div class="risk-name">Marek Kowalski</div><div class="risk-meta">VIN …1842 · Passat 2019</div></div>
+      <div class="risk-meta"><strong>Complaint: wait time</strong></div>
+      <div><span class="sentiment neg"><span class="sentiment-dot"></span>Negative · NPS 2</span></div>
+      <div class="risk-snippet">"Waited 4 hours for a simple brake check, no one called me…"</div>
+      <button class="risk-action">Review</button>
+    </div>
+    <div class="risk-row">
+      <div><div class="risk-name">Agnieszka Nowak</div><div class="risk-meta">VIN …7701 · Tiguan 2021</div></div>
+      <div class="risk-meta"><strong>Billing dispute</strong></div>
+      <div><span class="sentiment neg"><span class="sentiment-dot"></span>Negative · NPS 3</span></div>
+      <div class="risk-snippet">"The invoice shows labour I didn't approve — please clarify."</div>
+      <button class="risk-action">Review</button>
+    </div>
+    <div class="risk-row">
+      <div><div class="risk-name">Trans-Pol Sp. z o.o.</div><div class="risk-meta">12 vehicles · B2B leasing</div></div>
+      <div class="risk-meta"><strong>Renewal at risk</strong></div>
+      <div><span class="sentiment neu"><span class="sentiment-dot"></span>Neutral</span></div>
+      <div class="risk-snippet">"Comparing quotes from another ASO before renewal in July."</div>
+      <button class="risk-action">Review</button>
+    </div>
+    <div class="risk-row">
+      <div><div class="risk-name">Jan Wiśniewski</div><div class="risk-meta">VIN …5529 · Golf 2018</div></div>
+      <div class="risk-meta"><strong>Quality: repeat repair</strong></div>
+      <div><span class="sentiment neg"><span class="sentiment-dot"></span>Negative · NPS 4</span></div>
+      <div class="risk-snippet">"Same issue back after the timing belt job last month."</div>
+      <button class="risk-action">Review</button>
+    </div>
+    <div class="risk-row">
+      <div><div class="risk-name">Katarzyna Lewandowska</div><div class="risk-meta">VIN …3104 · Octavia 2020</div></div>
+      <div class="risk-meta"><strong>Staff communication</strong></div>
+      <div><span class="sentiment neu"><span class="sentiment-dot"></span>Neutral</span></div>
+      <div class="risk-snippet">"Felt the advisor was rushed and didn't explain the work."</div>
+      <button class="risk-action">Review</button>
+    </div>
+    <div class="risk-row">
+      <div><div class="risk-name">Tomasz Dąbrowski</div><div class="risk-meta">VIN …2293 · A4 2017</div></div>
+      <div class="risk-meta"><strong>Pricing concern</strong></div>
+      <div><span class="sentiment neg"><span class="sentiment-dot"></span>Negative · NPS 3</span></div>
+      <div class="risk-snippet">"Quote was 40% higher than the workshop across town."</div>
+      <button class="risk-action">Review</button>
+    </div>
+    <div class="risk-row">
+      <div><div class="risk-name">Ewa Zielińska</div><div class="risk-meta">VIN …8821 · Fabia 2022</div></div>
+      <div class="risk-meta"><strong>No response to follow-up</strong></div>
+      <div><span class="sentiment neu"><span class="sentiment-dot"></span>Neutral</span></div>
+      <div class="risk-snippet">"Two unanswered SMS about declined brake work."</div>
+      <button class="risk-action">Review</button>
+    </div>
+    <div class="risk-row">
+      <div><div class="risk-name">Leśne Logistics</div><div class="risk-meta">6 vehicles · Fleet</div></div>
+      <div class="risk-meta"><strong>SLA miss</strong></div>
+      <div><span class="sentiment neg"><span class="sentiment-dot"></span>Negative</span></div>
+      <div class="risk-snippet">"Promised turnaround 2 days — delivered on day 5 twice."</div>
+      <button class="risk-action">Review</button>
+    </div>
+    <div style="padding:10px 20px;font-size:12px;color:var(--text-muted);text-align:center;">
+      + 6 more at-risk customers — <a href="#" style="color:var(--ai);text-decoration:none;">see full list</a>
+    </div>
+  </div>
+</section>
+<section class="tab-panel hidden" data-panel="people">
+
+  <div class="chip-row" id="dept-chips">
+    <div class="chip active" data-dept="all">All departments</div>
+    <div class="chip" data-dept="service">Service</div>
+    <div class="chip" data-dept="sales">Sales</div>
+    <div class="chip" data-dept="parts">Parts</div>
+    <div class="chip" data-dept="body">Body Shop</div>
+    <div class="chip" data-dept="compare" style="margin-left:auto;">⇄ Compare mode</div>
+  </div>
+
+  <div class="section-title">Department snapshot · last 30 days</div>
+
+  <div class="dept-grid">
+    <div class="dept-card ok">
+      <div class="dept-head">
+        <div>
+          <div class="dept-name">Service</div>
+          <div class="dept-volume">2,842 contacts · 6 advisors, 12 techs</div>
+        </div>
+        <span class="badge ok">Healthy</span>
+      </div>
+      <div class="dept-metrics">
+        <div class="dept-metric"><span class="m-label">Response rate</span><span class="m-value">96%</span><span class="m-sub">▲ 3pp</span></div>
+        <div class="dept-metric"><span class="m-label">Resolution rate</span><span class="m-value">88%</span><span class="m-sub">▲ 2pp</span></div>
+        <div class="dept-metric"><span class="m-label">Avg sentiment</span><span class="m-value" style="color:var(--ok);">4.3 / 5</span><span class="m-sub">▲ 0.2</span></div>
+        <div class="dept-metric"><span class="m-label">Revenue share</span><span class="m-value">48%</span><span class="m-sub">PLN 1.6M</span></div>
+      </div>
+    </div>
+
+    <div class="dept-card warn">
+      <div class="dept-head">
+        <div>
+          <div class="dept-name">Sales</div>
+          <div class="dept-volume">864 leads · 5 reps</div>
+        </div>
+        <span class="badge warn">Attention</span>
+      </div>
+      <div class="dept-metrics">
+        <div class="dept-metric"><span class="m-label">Response rate</span><span class="m-value">91%</span><span class="m-sub">▲ 8pp</span></div>
+        <div class="dept-metric"><span class="m-label">Resolution rate</span><span class="m-value" style="color:var(--warn);">62%</span><span class="m-sub">▼ 4pp</span></div>
+        <div class="dept-metric"><span class="m-label">Avg sentiment</span><span class="m-value" style="color:var(--warn);">3.8 / 5</span><span class="m-sub">▼ 0.1</span></div>
+        <div class="dept-metric"><span class="m-label">Revenue share</span><span class="m-value">38%</span><span class="m-sub">PLN 1.3M</span></div>
+      </div>
+    </div>
+
+    <div class="dept-card ok">
+      <div class="dept-head">
+        <div>
+          <div class="dept-name">Parts</div>
+          <div class="dept-volume">512 contacts · 3 staff</div>
+        </div>
+        <span class="badge ok">Healthy</span>
+      </div>
+      <div class="dept-metrics">
+        <div class="dept-metric"><span class="m-label">Response rate</span><span class="m-value">93%</span><span class="m-sub">▲ 1pp</span></div>
+        <div class="dept-metric"><span class="m-label">Resolution rate</span><span class="m-value">79%</span><span class="m-sub">▲ 2pp</span></div>
+        <div class="dept-metric"><span class="m-label">Avg sentiment</span><span class="m-value" style="color:var(--ok);">4.1 / 5</span><span class="m-sub">▲ 0.1</span></div>
+        <div class="dept-metric"><span class="m-label">Revenue share</span><span class="m-value">10%</span><span class="m-sub">PLN 340k</span></div>
+      </div>
+    </div>
+
+    <div class="dept-card risk">
+      <div class="dept-head">
+        <div>
+          <div class="dept-name">Body Shop</div>
+          <div class="dept-volume">186 contacts · 4 staff</div>
+        </div>
+        <span class="badge risk">Lagging</span>
+      </div>
+      <div class="dept-metrics">
+        <div class="dept-metric"><span class="m-label">Response rate</span><span class="m-value" style="color:var(--risk);">74%</span><span class="m-sub">▼ 5pp</span></div>
+        <div class="dept-metric"><span class="m-label">Resolution rate</span><span class="m-value" style="color:var(--risk);">58%</span><span class="m-sub">▼ 7pp</span></div>
+        <div class="dept-metric"><span class="m-label">Avg sentiment</span><span class="m-value" style="color:var(--risk);">3.3 / 5</span><span class="m-sub">▼ 0.4</span></div>
+        <div class="dept-metric"><span class="m-label">Revenue share</span><span class="m-value">4%</span><span class="m-sub">PLN 132k</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Shape of each department · where they shine, where they lag</div>
+  <div class="card">
+    <div class="caption">Each coloured shape is one department. The further a corner reaches outward, the better that department is on that metric. A balanced team has a round shape; a lopsided one has weak spots.</div>
+
+    <div class="radar-layout">
+
+      <div class="chart-wrap">
+        <svg viewBox="0 0 440 400" width="100%" height="400" style="max-width:500px;" aria-hidden="true">
+          <polygon points="220,165 253.3,189.2 240.6,228.3 199.4,228.3 186.7,189.2" fill="none" stroke="#eef1f5"/>
+          <polygon points="220,130 286.6,178.4 261.2,256.6 178.8,256.6 153.4,178.4" fill="none" stroke="#eef1f5"/>
+          <polygon points="220,95 319.9,167.6 281.7,284.9 158.3,284.9 120.1,167.6" fill="none" stroke="#eef1f5"/>
+          <polygon points="220,60 353.1,156.7 302.3,313.3 137.7,313.3 86.9,156.7" fill="none" stroke="#e5e9ef" stroke-width="1.5"/>
+
+          <line x1="220" y1="200" x2="220"   y2="60"    stroke="#e5e9ef"/>
+          <line x1="220" y1="200" x2="353.1" y2="156.7" stroke="#e5e9ef"/>
+          <line x1="220" y1="200" x2="302.3" y2="313.3" stroke="#e5e9ef"/>
+          <line x1="220" y1="200" x2="137.7" y2="313.3" stroke="#e5e9ef"/>
+          <line x1="220" y1="200" x2="86.9"  y2="156.7" stroke="#e5e9ef"/>
+
+          <polygon id="radar-service" points="220,65.6 337.1,161.9 290.8,297.4 192.0,238.5 100.2,161.1"
+                   fill="#10b981" fill-opacity="0.18" stroke="#10b981" stroke-width="2"/>
+          <polygon id="radar-sales"   points="220,72.6 302.5,173.2 282.6,286.1 137.7,313.3 89.5,157.6"
+                   fill="#6366f1" fill-opacity="0.18" stroke="#6366f1" stroke-width="2"/>
+          <polygon id="radar-parts"   points="220,69.8 325.2,165.8 287.5,292.8 184.6,248.7 92.2,158.5"
+                   fill="#94a3b8" fill-opacity="0.14" stroke="#94a3b8" stroke-width="2"/>
+          <polygon id="radar-body"    points="220,96.4 297.2,174.9 274.3,274.7 209.3,214.7 184.1,188.3"
+                   fill="#ef4444" fill-opacity="0.18" stroke="#ef4444" stroke-width="2"/>
+
+          <text x="220" y="48"  text-anchor="middle" font-size="12" font-weight="600" fill="#1a2332">Response rate</text>
+          <text x="360" y="150" text-anchor="start"  font-size="12" font-weight="600" fill="#1a2332">Resolution</text>
+          <text x="310" y="332" text-anchor="start"  font-size="12" font-weight="600" fill="#1a2332">Sentiment</text>
+          <text x="130" y="332" text-anchor="end"    font-size="12" font-weight="600" fill="#1a2332">Revenue / head</text>
+          <text x="80"  y="150" text-anchor="end"    font-size="12" font-weight="600" fill="#1a2332">Efficiency</text>
+        </svg>
+      </div>
+
+      <div>
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.04em;">Toggle to compare</div>
+        <div id="radar-toggles" style="display:flex;flex-direction:column;gap:6px;">
+          <label class="radar-toggle" data-id="radar-service" style="--c:#10b981;">
+            <input type="checkbox" checked/>
+            <span class="name">Service</span>
+            <span class="shape">balanced — strong on response &amp; resolution</span>
+          </label>
+          <label class="radar-toggle" data-id="radar-sales" style="--c:#6366f1;">
+            <input type="checkbox" checked/>
+            <span class="name">Sales</span>
+            <span class="shape">revenue star · resolution is its weak spot</span>
+          </label>
+          <label class="radar-toggle" data-id="radar-parts" style="--c:#94a3b8;">
+            <input type="checkbox" checked/>
+            <span class="name">Parts</span>
+            <span class="shape">steady, mid on everything</span>
+          </label>
+          <label class="radar-toggle" data-id="radar-body" style="--c:#ef4444;">
+            <input type="checkbox" checked/>
+            <span class="name">Body Shop</span>
+            <span class="shape">small shape — weak across the board</span>
+          </label>
+        </div>
+        <div style="margin-top:18px;padding:12px 14px;background:var(--surface-muted);border-radius:8px;font-size:12px;color:var(--text-muted);line-height:1.5;">
+          <strong style="color:var(--text);">How to read:</strong> Each corner is scored 0–100 against the best performer. Body Shop's tiny shape says it trails on every dimension. Sales has a tall-but-lopsided shape — it crushes revenue but drops on resolution quality.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">How has each department trended? · 8-week view</div>
+  <div class="two-col">
+
+    <div class="card">
+      <h3>Avg customer sentiment by department</h3>
+      <svg viewBox="0 0 360 140" width="100%" height="140" aria-hidden="true">
+        <line x1="0" y1="20"  x2="360" y2="20"  stroke="#eef1f5"/>
+        <line x1="0" y1="55"  x2="360" y2="55"  stroke="#eef1f5"/>
+        <line x1="0" y1="90"  x2="360" y2="90"  stroke="#eef1f5"/>
+        <line x1="0" y1="125" x2="360" y2="125" stroke="#eef1f5"/>
+        <!-- Service: strong, rising -->
+        <polyline fill="none" stroke="#10b981" stroke-width="2.4"
+                  points="0,42 45,38 90,36 135,32 180,30 225,28 270,25 315,22 360,20"/>
+        <!-- Sales: mid, slight decline -->
+        <polyline fill="none" stroke="#6366f1" stroke-width="2.4"
+                  points="0,58 45,58 90,56 135,58 180,60 225,62 270,62 315,64 360,66"/>
+        <!-- Parts: stable -->
+        <polyline fill="none" stroke="#94a3b8" stroke-width="2.4"
+                  points="0,48 45,48 90,46 135,48 180,46 225,46 270,44 315,44 360,42"/>
+        <!-- Body Shop: clear decline -->
+        <polyline fill="none" stroke="#ef4444" stroke-width="2.4"
+                  points="0,80 45,84 90,88 135,92 180,94 225,96 270,100 315,104 360,108"/>
+        <text x="0"   y="138" font-size="10" fill="#6b7684">8w ago</text>
+        <text x="330" y="138" font-size="10" fill="#6b7684">now</text>
+      </svg>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-sw" style="background:var(--ok)"></span>Service</span>
+        <span class="legend-item"><span class="legend-sw" style="background:var(--ai)"></span>Sales</span>
+        <span class="legend-item"><span class="legend-sw" style="background:var(--neutral)"></span>Parts</span>
+        <span class="legend-item"><span class="legend-sw" style="background:var(--risk)"></span>Body Shop</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Response rate by department · trend</h3>
+      <svg viewBox="0 0 360 140" width="100%" height="140" aria-hidden="true">
+        <line x1="0" y1="20"  x2="360" y2="20"  stroke="#eef1f5"/>
+        <line x1="0" y1="55"  x2="360" y2="55"  stroke="#eef1f5"/>
+        <line x1="0" y1="90"  x2="360" y2="90"  stroke="#eef1f5"/>
+        <line x1="0" y1="125" x2="360" y2="125" stroke="#eef1f5"/>
+        <polyline fill="none" stroke="#10b981" stroke-width="2.4"
+                  points="0,36 45,34 90,32 135,28 180,24 225,20 270,18 315,16 360,14"/>
+        <polyline fill="none" stroke="#6366f1" stroke-width="2.4"
+                  points="0,54 45,48 90,42 135,36 180,28 225,24 270,20 315,20 360,20"/>
+        <polyline fill="none" stroke="#94a3b8" stroke-width="2.4"
+                  points="0,30 45,28 90,28 135,26 180,26 225,24 270,24 315,22 360,22"/>
+        <polyline fill="none" stroke="#ef4444" stroke-width="2.4"
+                  points="0,64 45,68 90,72 135,76 180,80 225,82 270,84 315,88 360,94"/>
+      </svg>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-sw" style="background:var(--ok)"></span>Service</span>
+        <span class="legend-item"><span class="legend-sw" style="background:var(--ai)"></span>Sales</span>
+        <span class="legend-item"><span class="legend-sw" style="background:var(--neutral)"></span>Parts</span>
+        <span class="legend-item"><span class="legend-sw" style="background:var(--risk)"></span>Body Shop</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Individuals · who's pulling their weight? <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--text-soft);">— click a sort button to rank</span></div>
+
+  <div class="three-col">
+
+    <div class="lb2-card" data-lb="sales">
+      <div class="lb2-head">
+        <div class="lb2-title">Sales reps</div>
+        <div class="lb2-sorts">
+          <button class="lb2-sort active" data-sort="deals">Deals</button>
+          <button class="lb2-sort" data-sort="revenue">Revenue</button>
+          <button class="lb2-sort" data-sort="sentiment">Sentiment</button>
+          <button class="lb2-sort" data-sort="resolution">Close rate</button>
+        </div>
+      </div>
+      <div class="lb2-list"></div>
+    </div>
+
+    <div class="lb2-card" data-lb="service">
+      <div class="lb2-head">
+        <div class="lb2-title">Service advisors</div>
+        <div class="lb2-sorts">
+          <button class="lb2-sort active" data-sort="ros">ROs</button>
+          <button class="lb2-sort" data-sort="revenue">Revenue</button>
+          <button class="lb2-sort" data-sort="sentiment">Sentiment</button>
+          <button class="lb2-sort" data-sort="resolution">Resolution</button>
+        </div>
+      </div>
+      <div class="lb2-list"></div>
+    </div>
+
+    <div class="lb2-card" data-lb="tech">
+      <div class="lb2-head">
+        <div class="lb2-title">Technicians</div>
+        <div class="lb2-sorts">
+          <button class="lb2-sort active" data-sort="jobs">Jobs</button>
+          <button class="lb2-sort" data-sort="quality">Quality</button>
+          <button class="lb2-sort" data-sort="sentiment">Sentiment</button>
+        </div>
+      </div>
+      <div class="lb2-list"></div>
+    </div>
+
+  </div>
+
+  <div class="section-title">Staff who need your attention · bottom 5 by concern score</div>
+  <div class="attn-card">
+    <div class="attn-head">
+      <div class="attn-title">Action list — coaching or support needed</div>
+      <div style="font-size:12px;color:var(--text-muted);">Ranked by composite concern: sentiment drop · quality issue · workload stress</div>
+    </div>
+
+    <div class="attn-row urgent">
+      <div class="lb2-avatar" style="background:#ef4444;">GB</div>
+      <div>
+        <div class="lb2-name">G. Baran</div>
+        <div class="lb2-role">Technician · Service</div>
+      </div>
+      <div><span class="attn-reason neg">Comeback rate 11.4%</span></div>
+      <div class="attn-metric"><span class="mlabel">Customer rating</span><strong style="color:var(--risk);">3.0 / 5</strong></div>
+      <div class="attn-metric"><span class="mlabel">Trend</span><strong style="color:var(--risk);">▼ 0.4 in 30d</strong></div>
+      <button class="attn-action">Coach</button>
+    </div>
+
+    <div class="attn-row urgent">
+      <div class="lb2-avatar" style="background:#ef4444;">TM</div>
+      <div>
+        <div class="lb2-name">T. Mazur</div>
+        <div class="lb2-role">Sales rep · Sales</div>
+      </div>
+      <div><span class="attn-reason neg">Low close rate 22%</span></div>
+      <div class="attn-metric"><span class="mlabel">Customer rating</span><strong style="color:var(--risk);">3.1 / 5</strong></div>
+      <div class="attn-metric"><span class="mlabel">Trend</span><strong style="color:var(--risk);">▼ 0.3 in 30d</strong></div>
+      <button class="attn-action">Coach</button>
+    </div>
+
+    <div class="attn-row">
+      <div class="lb2-avatar" style="background:#f59e0b;">KS</div>
+      <div>
+        <div class="lb2-name">K. Sikora</div>
+        <div class="lb2-role">Service advisor · Service</div>
+      </div>
+      <div><span class="attn-reason neg">Declining sentiment</span></div>
+      <div class="attn-metric"><span class="mlabel">Reschedules</span><strong style="color:var(--warn);">+40% MoM</strong></div>
+      <div class="attn-metric"><span class="mlabel">Trend</span><strong style="color:var(--risk);">▼ 0.3 in 30d</strong></div>
+      <button class="attn-action">Review</button>
+    </div>
+
+    <div class="attn-row">
+      <div class="lb2-avatar" style="background:#f59e0b;">WO</div>
+      <div>
+        <div class="lb2-name">W. Olszewski</div>
+        <div class="lb2-role">Technician · Service</div>
+      </div>
+      <div><span class="attn-reason load">Workload spike</span></div>
+      <div class="attn-metric"><span class="mlabel">Jobs this month</span><strong>142 · +18%</strong></div>
+      <div class="attn-metric"><span class="mlabel">Comeback rate</span><strong style="color:var(--warn);">7.1%</strong></div>
+      <button class="attn-action">Review</button>
+    </div>
+
+    <div class="attn-row">
+      <div class="lb2-avatar" style="background:#f59e0b;">AK</div>
+      <div>
+        <div class="lb2-name">A. Krawczyk</div>
+        <div class="lb2-role">Sales rep · Sales</div>
+      </div>
+      <div><span class="attn-reason dec">Long sales cycle</span></div>
+      <div class="attn-metric"><span class="mlabel">Avg cycle</span><strong>35 days</strong></div>
+      <div class="attn-metric"><span class="mlabel">Team avg</span><strong>22 days</strong></div>
+      <button class="attn-action">Review</button>
+    </div>
+  </div>
+
+</section>
+</main>
+
+<script>
+  // Tab switching
+  const tabs = document.querySelectorAll('.tab');
+  const panels = document.querySelectorAll('.tab-panel');
+  tabs.forEach(t => t.addEventListener('click', () => {
+    tabs.forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    const target = t.dataset.tab;
+    panels.forEach(p => p.classList.toggle('hidden', p.dataset.panel !== target));
+  }));
+
+  // Repeat customer window toggle (sample data)
+  const repeatData = {
+    week:    { total: 112, positive: 96,  share: '86%', label: 'this week' },
+    month:   { total: 486, positive: 412, share: '85%', label: 'this month' },
+    quarter: { total: 1308, positive: 1087, share: '83%', label: 'this quarter' },
+    custom:  { total: 486, positive: 412, share: '85%', label: 'custom window' },
+  };
+  document.querySelectorAll('#repeat-toggle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#repeat-toggle button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const d = repeatData[btn.dataset.win];
+      document.getElementById('repeat-big').textContent = d.total.toLocaleString();
+      document.getElementById('repeat-positive').textContent = d.positive.toLocaleString();
+      document.getElementById('repeat-share').textContent = d.share;
+      document.getElementById('repeat-label-text').textContent = d.label;
+    });
+  });
+
+  // Department filter chips (visual toggle only in this sketch)
+  document.querySelectorAll('#dept-chips .chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('#dept-chips .chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+    });
+  });
+
+  // Radar toggles
+  document.querySelectorAll('.radar-toggle').forEach(tog => {
+    const cb = tog.querySelector('input');
+    cb.addEventListener('change', () => {
+      const poly = document.getElementById(tog.dataset.id);
+      if (poly) poly.classList.toggle('radar-hidden', !cb.checked);
+    });
+  });
+
+  // Sortable leaderboards
+  const sentimentColor = s => s >= 4.0 ? 'var(--ok)' : s >= 3.5 ? 'var(--warn)' : 'var(--risk)';
+  const arrow = t => t === 'up' ? '▲' : t === 'down' ? '▼' : '—';
+  const trendPct = t => t === 'up' ? '+12%' : t === 'down' ? '-8%' : '0%';
+
+  const leaderboards = {
+    sales: {
+      avatarClass: 'sal',
+      data: [
+        { name: 'M. Kowalski',  initials: 'MK', role: 'Sales rep · Sales', deals: 12, revenue: 420000, sentiment: 4.6, resolution: 82, trend: 'up' },
+        { name: 'P. Nowak',     initials: 'PN', role: 'Sales rep · Sales', deals: 10, revenue: 340000, sentiment: 4.3, resolution: 74, trend: 'up' },
+        { name: 'K. Wójcik',    initials: 'KW', role: 'Sales rep · Sales', deals: 8,  revenue: 268000, sentiment: 4.2, resolution: 68, trend: 'flat' },
+        { name: 'A. Krawczyk',  initials: 'AK', role: 'Sales rep · Sales', deals: 6,  revenue: 192000, sentiment: 3.6, resolution: 48, trend: 'down' },
+        { name: 'T. Mazur',     initials: 'TM', role: 'Sales rep · Sales', deals: 4,  revenue: 128000, sentiment: 3.1, resolution: 22, trend: 'down' },
+      ],
+      metrics: {
+        deals:      { label: 'Deals closed',  get: r => r.deals,      fmt: v => v,                   meta: r => ['PLN ' + (r.revenue/1000).toFixed(0) + 'k', r.sentiment + ' / 5'] },
+        revenue:    { label: 'Revenue',       get: r => r.revenue,    fmt: v => 'PLN ' + (v/1000).toFixed(0) + 'k', meta: r => [r.deals + ' deals', r.sentiment + ' / 5'] },
+        sentiment:  { label: 'Sentiment',     get: r => r.sentiment,  fmt: v => v.toFixed(1) + ' / 5', meta: r => [r.deals + ' deals', 'PLN ' + (r.revenue/1000).toFixed(0) + 'k'] },
+        resolution: { label: 'Close rate',    get: r => r.resolution, fmt: v => v + '%',              meta: r => [r.deals + ' deals', r.sentiment + ' / 5'] },
+      }
+    },
+    service: {
+      avatarClass: 'svc',
+      data: [
+        { name: 'P. Nowak',       initials: 'PN', role: 'Advisor · Service', ros: 142, revenue: 262700, sentiment: 4.4, resolution: 92, trend: 'up' },
+        { name: 'J. Lewandowska', initials: 'JL', role: 'Advisor · Service', ros: 128, revenue: 220160, sentiment: 4.3, resolution: 90, trend: 'up' },
+        { name: 'M. Zając',       initials: 'MZ', role: 'Advisor · Service', ros: 116, revenue: 221560, sentiment: 4.1, resolution: 87, trend: 'flat' },
+        { name: 'R. Jankowski',   initials: 'RJ', role: 'Advisor · Service', ros: 94,  revenue: 144760, sentiment: 3.7, resolution: 78, trend: 'flat' },
+        { name: 'K. Sikora',      initials: 'KS', role: 'Advisor · Service', ros: 86,  revenue: 118680, sentiment: 3.2, resolution: 68, trend: 'down' },
+      ],
+      metrics: {
+        ros:        { label: 'ROs closed',  get: r => r.ros,        fmt: v => v,                  meta: r => ['PLN ' + (r.revenue/1000).toFixed(0) + 'k total', r.sentiment + ' / 5'] },
+        revenue:    { label: 'Revenue',     get: r => r.revenue,    fmt: v => 'PLN ' + (v/1000).toFixed(0) + 'k', meta: r => [r.ros + ' ROs', r.sentiment + ' / 5'] },
+        sentiment:  { label: 'Sentiment',   get: r => r.sentiment,  fmt: v => v.toFixed(1) + ' / 5', meta: r => [r.ros + ' ROs', 'PLN ' + (r.revenue/1000).toFixed(0) + 'k'] },
+        resolution: { label: 'Resolution',  get: r => r.resolution, fmt: v => v + '%',              meta: r => [r.ros + ' ROs', r.sentiment + ' / 5'] },
+      }
+    },
+    tech: {
+      avatarClass: 'tek',
+      data: [
+        { name: 'A. Kamiński',  initials: 'AK', role: 'Technician · Service', jobs: 188, quality: 97.9, sentiment: 4.5, trend: 'up' },
+        { name: 'S. Pietrzak',  initials: 'SP', role: 'Technician · Service', jobs: 172, quality: 96.8, sentiment: 4.2, trend: 'flat' },
+        { name: 'D. Szulc',     initials: 'DS', role: 'Technician · Service', jobs: 156, quality: 95.2, sentiment: 4.1, trend: 'up' },
+        { name: 'W. Olszewski', initials: 'WO', role: 'Technician · Service', jobs: 142, quality: 92.9, sentiment: 3.6, trend: 'down' },
+        { name: 'G. Baran',     initials: 'GB', role: 'Technician · Body',    jobs: 98,  quality: 88.6, sentiment: 3.0, trend: 'down' },
+      ],
+      metrics: {
+        jobs:      { label: 'Jobs completed', get: r => r.jobs,      fmt: v => v,                  meta: r => [(100 - r.quality).toFixed(1) + '% comeback', r.sentiment + ' / 5'] },
+        quality:   { label: 'Quality score',  get: r => r.quality,   fmt: v => v.toFixed(1) + '%', meta: r => [r.jobs + ' jobs', r.sentiment + ' / 5'] },
+        sentiment: { label: 'Sentiment',      get: r => r.sentiment, fmt: v => v.toFixed(1) + ' / 5', meta: r => [r.jobs + ' jobs', (100 - r.quality).toFixed(1) + '% comeback'] },
+      }
+    },
+  };
+
+  function renderLb(team, sortKey) {
+    const cfg = leaderboards[team];
+    const metric = cfg.metrics[sortKey];
+    const rows = [...cfg.data].sort((a,b) => metric.get(b) - metric.get(a));
+    const max = metric.get(rows[0]);
+    const barColors = ['#10b981', '#6366f1', '#94a3b8', '#94a3b8', '#f59e0b'];
+    const container = document.querySelector('[data-lb="' + team + '"] .lb2-list');
+    container.innerHTML = rows.map((r, i) => {
+      const val = metric.get(r);
+      const pct = Math.max(8, (val / max) * 100);
+      const meta = metric.meta(r);
+      const sentColor = sentimentColor(r.sentiment);
+      return `
+        <div class="lb2-row">
+          <div class="lb2-avatar ${cfg.avatarClass}">${r.initials}</div>
+          <div>
+            <div class="lb2-name">${r.name}</div>
+            <div class="lb2-role">${r.role}</div>
+          </div>
+          <div>
+            <div class="lb2-bar-label"><span>${metric.label}</span><strong>${metric.fmt(val)}</strong></div>
+            <div class="lb2-bar-track"><div class="lb2-bar-fill" style="width:${pct}%;background:${barColors[i]};"></div></div>
+            <div class="lb2-meta">
+              <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:7px;height:7px;border-radius:50%;background:${sentColor};display:inline-block;"></span>${meta[0]}</span>
+              <span>·</span>
+              <span>${meta[1]}</span>
+            </div>
+          </div>
+          <div class="lb2-trend ${r.trend}">${arrow(r.trend)} ${trendPct(r.trend)}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  Object.keys(leaderboards).forEach(team => {
+    renderLb(team, document.querySelector('[data-lb="' + team + '"] .lb2-sort.active').dataset.sort);
+  });
+
+  document.querySelectorAll('.lb2-sort').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const card = btn.closest('.lb2-card');
+      card.querySelectorAll('.lb2-sort').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderLb(card.dataset.lb, btn.dataset.sort);
+    });
+  });
+
+  // Filter dropdowns
+  document.querySelectorAll('[data-filter]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const name = btn.dataset.filter;
+      document.querySelectorAll('.filter-pop').forEach(p => {
+        if (p.dataset.pop !== name) p.classList.remove('open');
+      });
+      document.querySelector('[data-pop="' + name + '"]').classList.toggle('open');
+    });
+  });
+  document.querySelectorAll('.filter-pop .opt').forEach(opt => {
+    opt.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = opt.closest('.filter-pop');
+      pop.querySelectorAll('.opt').forEach(o => o.classList.remove('selected'));
+      opt.classList.add('selected');
+      const name = pop.dataset.pop;
+      const val = opt.dataset.val || opt.textContent;
+      const valueSpan = document.getElementById('val-' + name);
+      if (valueSpan) valueSpan.textContent = val;
+      const btn = document.querySelector('[data-filter="' + name + '"]');
+      if (btn) btn.classList.toggle('active-filter', val !== 'All' && val !== 'Last 30 days');
+      pop.classList.remove('open');
+    });
+  });
+  document.querySelectorAll('.filter-pop input[type="date"]').forEach(inp => {
+    inp.addEventListener('click', e => e.stopPropagation());
+    inp.addEventListener('change', () => {
+      const pop = inp.closest('.filter-pop');
+      const inputs = pop.querySelectorAll('input[type="date"]');
+      const fmt = d => new Date(d).toLocaleDateString('en-GB', { day:'numeric', month:'short' });
+      document.getElementById('val-date').textContent = fmt(inputs[0].value) + ' – ' + fmt(inputs[1].value);
+      pop.querySelectorAll('.opt').forEach(o => o.classList.remove('selected'));
+      document.querySelector('[data-filter="date"]').classList.add('active-filter');
+    });
+  });
+  document.addEventListener('click', () => {
+    document.querySelectorAll('.filter-pop').forEach(p => p.classList.remove('open'));
+  });
+</script>
+
+</body>
+</html>
