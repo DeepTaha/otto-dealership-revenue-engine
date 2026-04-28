@@ -1,0 +1,1652 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Customer Queue — Employee Dashboard (S7 sketch)</title>
+<style>
+  :root {
+    --slate:#f4f6fa; --surface:#fff; --ink:#0f172a; --body:#475569; --mute:#94a3b8;
+    --border:#e2e8f0; --soft:#f1f5f9; --softer:#f8fafc;
+    --indigo:#6366f1; --indigo-soft:#eef2ff;
+    --emerald:#10b981; --emerald-soft:#d1fae5;
+    --coral:#ef4444; --coral-soft:#fee2e2;
+    --amber:#f59e0b; --amber-soft:#fef3c7;
+    --ch-call:#7c3aed; --ch-call-soft:#f5f3ff;
+    --ch-sms:#0d9488; --ch-sms-soft:#ccfbf1;
+    --ch-email:#d97706; --ch-email-soft:#fef3c7;
+    --ch-all:#64748b; --ch-all-soft:#f1f5f9;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro","Segoe UI",Roboto,sans-serif;background:var(--slate);color:var(--ink);height:100vh;overflow:hidden}
+  button{font:inherit;cursor:pointer}
+  input,select,textarea{font:inherit}
+
+  .app{display:flex;flex-direction:column;height:100vh}
+  .topbar{background:#fff;border-bottom:1px solid var(--border);padding:10px 18px;display:flex;align-items:center;gap:14px}
+  .brand{font-weight:700;font-size:15px}
+  .brand .sub{color:var(--mute);font-weight:500;margin-left:8px;font-size:12px}
+  .user-chip{margin-left:auto;display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border:1px solid var(--border);border-radius:999px;font-size:12px;color:var(--body)}
+  .user-chip .avatar{width:24px;height:24px}
+
+  .filterbar{background:#fff;border-bottom:1px solid var(--border);padding:12px 18px 14px;display:flex;flex-direction:column;gap:10px;font-size:12px;box-shadow:0 1px 2px rgba(15,23,42,.03)}
+  .fb-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+
+  .fb-section{display:inline-flex;align-items:center;gap:7px}
+  .fb-section-title{font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:0.6px;font-weight:700;white-space:nowrap}
+
+  .fb-group{display:inline-flex;background:var(--softer);padding:3px;border-radius:9px;gap:2px;border:1px solid var(--border)}
+  .fb-tab{padding:5px 11px;border-radius:7px;background:transparent;border:0;color:var(--body);font-weight:500;font-size:12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+  .fb-tab:hover{color:var(--ink);background:rgba(255,255,255,.6)}
+  .fb-tab.active{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.08);font-weight:600}
+  .fb-tab .count{background:var(--soft);color:var(--body);padding:1px 6px;border-radius:999px;font-size:10px;font-weight:600}
+  .fb-tab.active .count{background:var(--indigo-soft);color:var(--indigo)}
+  /* Channel tab active: tinted by channel color */
+  .fb-tab[data-ch="call"].active{color:var(--ch-call);box-shadow:0 1px 0 var(--ch-call),0 1px 3px rgba(15,23,42,.08)}
+  .fb-tab[data-ch="call"].active .count{background:var(--ch-call-soft);color:var(--ch-call)}
+  .fb-tab[data-ch="sms"].active{color:var(--ch-sms);box-shadow:0 1px 0 var(--ch-sms),0 1px 3px rgba(15,23,42,.08)}
+  .fb-tab[data-ch="sms"].active .count{background:var(--ch-sms-soft);color:var(--ch-sms)}
+  .fb-tab[data-ch="email"].active{color:var(--ch-email);box-shadow:0 1px 0 var(--ch-email),0 1px 3px rgba(15,23,42,.08)}
+  .fb-tab[data-ch="email"].active .count{background:var(--ch-email-soft);color:var(--ch-email)}
+  /* Status tabs get differentiated active accents */
+  .fb-tab.st-open.active{color:var(--indigo);border-bottom:2px solid var(--indigo);padding-bottom:3px}
+  .fb-tab.st-open.active .count{background:var(--indigo-soft);color:var(--indigo)}
+  .fb-tab.st-resolved.active{color:#065f46;border-bottom:2px solid var(--emerald);padding-bottom:3px}
+  .fb-tab.st-resolved.active .count{background:var(--emerald-soft);color:#065f46}
+  .fb-tab.st-ignored.active{color:var(--body);border-bottom:2px solid var(--mute);padding-bottom:3px}
+  .fb-tab.st-ignored.active .count{background:var(--soft);color:var(--body)}
+  .fb-tab.st-any.active{color:var(--ink);border-bottom:2px solid var(--ink);padding-bottom:3px}
+
+  .fb-divider{width:1px;height:26px;background:var(--border)}
+
+  .fb-secondary{padding:7px 12px;background:var(--softer);border:1px solid var(--border);border-radius:10px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+
+  .sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+
+  .pill{padding:5px 11px;border-radius:999px;background:#fff;border:1px solid var(--border);font-size:12px;color:var(--body)}
+  .pill:hover{border-color:var(--mute)}
+  .pill.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .pill.urgent.active{background:var(--coral);border-color:var(--coral)}
+  .select{padding:5px 10px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--ink);font-size:12px}
+  .search-wrap{position:relative;flex:1;min-width:240px;max-width:520px}
+  .search-wrap .icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:13px;pointer-events:none}
+  .search-wrap input{width:100%;padding:8px 30px 8px 32px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;background:var(--softer);transition:background .12s, border-color .12s}
+  .search-wrap input:focus{outline:none;background:#fff;border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-soft)}
+  .search-wrap .clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:var(--soft);border:0;color:var(--body);padding:3px 8px;border-radius:6px;font-size:11px;display:none}
+  .search-wrap.has-value .clear{display:inline-flex}
+  .clear-all{background:transparent;color:var(--body);border:0;font-size:12px;padding:5px 8px;border-radius:6px;text-decoration:underline}
+  .clear-all:hover{background:var(--soft)}
+  .clear-all[disabled]{color:var(--mute);cursor:not-allowed;text-decoration:none;opacity:.55}
+  .kbdhint{margin-left:auto;font-size:11px;color:var(--mute);display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+  .kbd{background:var(--soft);border:1px solid var(--border);border-bottom-width:2px;padding:0 6px;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:var(--body)}
+
+  .workspace{display:grid;grid-template-columns:520px 1fr;flex:1;min-height:0}
+  .queue{border-right:1px solid var(--border);overflow-y:auto;background:#fff}
+  .queue-hdr{padding:10px 14px;border-bottom:1px solid var(--border);font-size:11px;color:var(--mute);display:flex;justify-content:space-between;letter-spacing:0.3px;text-transform:uppercase;position:sticky;top:0;background:#fff;z-index:2}
+
+  .card{border-bottom:1px solid var(--border);padding:14px 18px 15px;cursor:pointer;position:relative;border-left:3px solid transparent;transition:background .08s}
+  .card:hover{background:var(--softer)}
+  .card.selected{background:var(--indigo-soft);border-left-color:var(--indigo)}
+  .card.urgent::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--coral)}
+  .card.urgent.selected{background:#fef2f2}
+  .card.resolved{opacity:.62}
+  .card.resolved:hover{opacity:.85}
+  .card.ignored{opacity:.42}
+  .card.ignored .name{text-decoration:line-through;text-decoration-color:var(--mute)}
+
+  .c-r1{display:flex;align-items:center;gap:7px;margin-bottom:8px;font-size:11px}
+  .chan{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:6px;font-weight:600;font-size:10.5px;letter-spacing:0.2px;background:var(--soft);color:var(--body)}
+  .chan .glyph{font-size:11px}
+
+  /* Channel badge: colored square with white SVG icon */
+  .ch-badge{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;color:#fff;flex-shrink:0}
+  .ch-badge svg{display:block;width:11px;height:11px}
+  .ch-badge.sm{width:18px;height:18px}
+  .ch-badge.sm svg{width:10px;height:10px}
+  .ch-badge.lg{width:24px;height:24px}
+  .ch-badge.lg svg{width:13px;height:13px}
+  .ch-badge.call{background:var(--ch-call)}
+  .ch-badge.sms{background:var(--ch-sms)}
+  .ch-badge.email{background:var(--ch-email)}
+  .ch-badge.all{background:var(--ch-all)}
+
+  /* Inline icon+label combo */
+  .chan-line{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--body);letter-spacing:0.2px}
+  .chan-line.call{color:var(--ch-call)}
+  .chan-line.sms{color:var(--ch-sms)}
+  .chan-line.email{color:var(--ch-email)}
+  .reason{color:var(--body);font-weight:500}
+  .time{margin-left:auto;color:var(--mute)}
+  .urg{background:var(--coral-soft);color:var(--coral);padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.3px}
+
+  .c-r2{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:4px}
+  .name{font-weight:600;font-size:14px;color:var(--ink);letter-spacing:-0.1px}
+  .phone{font-size:11.5px;color:var(--body);margin-top:1px}
+  .plate{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#1e293b;color:#fff;font-size:10.5px;padding:2px 7px;border-radius:4px;letter-spacing:.8px;font-weight:600;white-space:nowrap}
+
+  .c-r3{font-size:12px;color:var(--body);display:flex;gap:4px;align-items:center;margin-bottom:10px}
+  .dep{font-weight:500;color:var(--ink)}
+  .dot{display:inline-block;width:3px;height:3px;border-radius:50%;margin:0 8px;background:var(--mute)}
+
+  .c-sum{font-size:12.5px;color:var(--ink);margin:8px 0 10px;display:flex;gap:8px;align-items:flex-start;line-height:1.42}
+  .s-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px}
+  .s-dot.pos{background:var(--emerald)}
+  .s-dot.neu{background:var(--mute)}
+  .s-dot.neg{background:var(--coral)}
+
+  .c-r4{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .signals{display:flex;gap:4px;flex-wrap:wrap}
+  .sig{font-size:10.5px;background:var(--soft);color:var(--body);padding:2px 7px;border-radius:4px;font-weight:500}
+  .sig.warn{background:var(--amber-soft);color:#b45309}
+  .sig.risk{background:var(--coral-soft);color:#991b1b}
+  .sig.good{background:var(--emerald-soft);color:#065f46}
+  .sig.pill-neutral{background:var(--soft);color:var(--body)}
+
+  .avatar{width:24px;height:24px;border-radius:50%;background:var(--indigo);color:#fff;font-size:10px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+  .avatar.mine{background:var(--emerald)}
+  .avatar.unassigned{background:#fff;color:var(--mute);border:1.5px dashed var(--border)}
+  .avatar.lg{width:36px;height:36px;font-size:12px}
+
+  .detail{overflow-y:auto;background:var(--slate)}
+  .detail-empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--mute);flex-direction:column;gap:8px;font-size:13px}
+  .detail-inner{padding:20px 24px;max-width:920px;margin:0 auto}
+
+  .d-header{background:#fff;border-radius:12px;padding:18px 20px;margin-bottom:14px;border:1px solid var(--border)}
+  .d-top{display:flex;gap:14px;align-items:flex-start}
+  .d-namebox{flex:1;min-width:0}
+  .d-name{font-size:17px;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .d-sub{font-size:12px;color:var(--body);display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:3px}
+  .d-sub .plate{font-size:11px}
+  .d-close{background:transparent;border:1px solid var(--border);padding:5px 9px;border-radius:7px;color:var(--body);font-size:12px}
+  .d-close:hover{background:var(--soft)}
+
+  .actions{display:flex;gap:7px;margin-top:13px;flex-wrap:wrap}
+  .btn{padding:7px 13px;border-radius:8px;border:1px solid var(--border);background:#fff;font-size:12.5px;font-weight:500;display:inline-flex;gap:6px;align-items:center;color:var(--ink)}
+  .btn:hover{background:var(--soft)}
+  .btn.primary{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+  .btn.primary:hover{background:#4f46e5}
+  .btn.success{background:var(--emerald);color:#fff;border-color:var(--emerald)}
+  .btn.success:hover{background:#059669}
+  .btn.danger{color:var(--coral);border-color:#fecaca}
+  .btn.danger:hover{background:var(--coral-soft)}
+  .btn.muted{color:var(--body)}
+
+  .ai-sum{background:var(--indigo-soft);border-radius:12px;padding:14px 16px;margin-bottom:14px;border-left:3px solid var(--indigo)}
+  .ai-label{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--indigo);font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+  .ai-bullets{font-size:13px;color:var(--ink)}
+  .ai-bullets ul{margin:0;padding-left:18px}
+  .ai-bullets li{margin-bottom:3px}
+  .ai-sigs{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:14px;padding:0 4px}
+  .tab{padding:9px 14px;background:transparent;border:0;font-size:12.5px;color:var(--body);border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:500}
+  .tab:hover{color:var(--ink)}
+  .tab.active{color:var(--ink);border-bottom-color:var(--indigo);font-weight:600}
+  .tab .count{color:var(--mute);font-weight:500;margin-left:3px}
+
+  .panel{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+  .panel h3{font-size:13px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .panel h3 .meta{color:var(--mute);font-weight:400;font-size:11px;margin-left:auto}
+
+  .player{background:#1e293b;color:#fff;padding:9px 13px;border-radius:8px;display:flex;gap:10px;align-items:center;margin-bottom:12px;font-size:12px}
+  .play-btn{width:26px;height:26px;border-radius:50%;background:var(--indigo);color:#fff;border:0;display:inline-flex;align-items:center;justify-content:center}
+  .progress{flex:1;height:4px;background:rgba(255,255,255,.2);border-radius:999px;overflow:hidden}
+  .progress-fill{background:var(--indigo);height:100%;width:0%;transition:width .15s}
+
+  .turn{display:grid;grid-template-columns:62px 82px 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--soft);font-size:12.5px}
+  .turn:first-of-type{border-top:0}
+  .t-time{color:var(--mute);font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .t-spk{font-weight:600;font-size:11px}
+  .t-spk.customer{color:var(--ink)}
+  .t-spk.ai{color:var(--indigo)}
+  .t-spk.agent{color:var(--emerald)}
+  .t-text{color:var(--ink)}
+  .t-text.hi{background:#fff4e6;padding:2px 6px;margin:-2px -6px;border-radius:4px}
+  .silence{font-style:italic;color:var(--mute);padding:6px 10px;background:var(--soft);border-radius:6px;font-size:11px;margin:4px 0}
+
+  .thread{display:flex;flex-direction:column;gap:10px}
+  .bubble{max-width:78%;padding:8px 13px;border-radius:14px;font-size:12.5px;line-height:1.45;position:relative}
+  .bubble.customer{background:var(--soft);align-self:flex-start;border-bottom-left-radius:3px;color:var(--ink)}
+  .bubble.ai,.bubble.agent{background:var(--indigo);color:#fff;align-self:flex-end;border-bottom-right-radius:3px}
+  .bubble.agent{background:var(--emerald)}
+  .b-meta{font-size:10.5px;color:var(--mute);margin-top:3px;display:flex;gap:6px}
+  .bubble.ai .b-meta,.bubble.agent .b-meta{color:rgba(255,255,255,.75)}
+  .bubble.customer .b-meta{color:var(--mute)}
+
+  .email-msg{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+  .email-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px dashed var(--border)}
+  .email-head .from{font-weight:600}
+  .email-body{font-size:12.5px;color:var(--ink);line-height:1.5;white-space:pre-wrap}
+
+  .composer{margin-top:14px;padding-top:14px;border-top:1px dashed var(--border)}
+  .composer textarea{width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;resize:vertical;min-height:62px;font-family:inherit}
+  .composer-row{display:flex;justify-content:space-between;gap:8px;margin-top:8px;align-items:center}
+  .composer-row .btn{padding:6px 12px;font-size:12px}
+  .ai-suggest{font-size:11px;color:var(--indigo);background:transparent;border:0;display:inline-flex;gap:4px;align-items:center}
+
+  .hist-row{display:grid;grid-template-columns:18px 32px 96px 1fr 92px;gap:10px;padding:9px 10px;border-radius:8px;font-size:12.5px;align-items:flex-start;cursor:pointer;transition:background .08s;border:1px solid transparent;margin-bottom:1px}
+  .hist-row:hover{background:var(--softer)}
+  .hist-row.expanded{background:var(--indigo-soft);border-color:rgba(99,102,241,.2)}
+  .hist-row.current{background:var(--indigo-soft);cursor:default;border-color:rgba(99,102,241,.35)}
+  .hist-chev{color:var(--mute);font-size:11px;margin-top:2px;transition:transform .15s;display:inline-block}
+  .hist-row.expanded .hist-chev{transform:rotate(90deg);color:var(--indigo)}
+  .hist-row.current .hist-chev{visibility:hidden}
+  .hist-row .chan{align-self:center;justify-self:center}
+  .hist-date{color:var(--mute);font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:1px}
+  .hist-outcome{font-size:10.5px;color:var(--body);text-align:right}
+  .hist-outcome .out{padding:2px 7px;border-radius:4px;background:var(--emerald-soft);color:#065f46;font-weight:500}
+  .hist-outcome .out.unresolved{background:var(--coral-soft);color:#991b1b}
+  .hist-outcome .out.missed{background:var(--amber-soft);color:#92400e}
+  .hist-row .h-title{font-weight:500;color:var(--ink)}
+  .hist-row .h-snip{color:var(--body);margin-top:2px;font-size:11.5px;line-height:1.42}
+  .hist-row.current .h-curr{color:var(--indigo);font-weight:600;font-size:10.5px;margin-top:3px}
+
+  .hist-expand{margin:2px 0 10px 30px;background:#fff;border:1px solid var(--border);border-left:3px solid var(--indigo);border-radius:8px;padding:14px 16px;font-size:12px;animation:expandIn .15s ease-out}
+  @keyframes expandIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+  .he-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-bottom:11px;margin-bottom:11px;border-bottom:1px dashed var(--border)}
+  .he-head .chan{font-size:10.5px}
+  .he-head .he-meta{font-size:11px;color:var(--body);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .he-head .sig{font-size:10px}
+  .he-head .close-inline{margin-left:auto;background:transparent;border:1px solid var(--border);padding:3px 10px;border-radius:6px;color:var(--body);font-size:11px}
+  .he-head .close-inline:hover{background:var(--soft)}
+
+  .he-oneline{font-size:12.5px;color:var(--ink);font-weight:500;margin-bottom:12px;line-height:1.45;padding-left:3px;border-left:2px solid var(--ink);padding:4px 0 4px 10px}
+
+  .he-section-label{font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:0.5px;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+
+  .he-player{background:#1e293b;color:#fff;padding:8px 12px;border-radius:7px;display:flex;gap:9px;align-items:center;margin-bottom:12px;font-size:11.5px}
+  .he-player .play-btn{width:24px;height:24px}
+  .he-player .he-dur{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,255,255,.85);font-size:10.5px;min-width:70px;text-align:right}
+
+  .he-ai{background:var(--indigo-soft);border-radius:7px;padding:9px 12px;margin-bottom:12px}
+  .he-ai ul{margin:0;padding-left:15px;font-size:12px;color:var(--ink);line-height:1.5}
+  .he-ai li{margin-bottom:2px}
+
+  .he-transcript{margin-bottom:2px}
+  .hist-expand .turn{grid-template-columns:52px 74px 1fr;font-size:12px;padding:5px 0}
+  .hist-expand .thread{gap:7px}
+  .hist-expand .bubble{font-size:12px;padding:7px 11px;max-width:92%}
+  .hist-expand .email-body{font-size:12px;line-height:1.48;white-space:pre-wrap}
+
+  .he-actions{display:flex;gap:6px;padding-top:11px;margin-top:8px;border-top:1px dashed var(--border)}
+  .he-actions .btn{padding:5px 11px;font-size:11.5px}
+
+  .hist-empty-detail{color:var(--mute);font-size:11.5px;font-style:italic;padding:6px 0}
+
+  .veh-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:10px}
+  .veh-field{min-width:0}
+  .veh-field .lbl{font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:0.3px;margin-bottom:2px}
+  .veh-field .val{font-weight:500;font-size:12.5px;color:var(--ink)}
+  .veh-warranty{padding:2px 7px;border-radius:4px;font-size:10.5px;font-weight:500;display:inline-block}
+  .veh-warranty.active{background:var(--emerald-soft);color:#065f46}
+  .veh-warranty.expired{background:var(--coral-soft);color:#991b1b}
+  .veh-warranty.ext{background:var(--indigo-soft);color:var(--indigo)}
+
+  .timeline{position:relative;padding-left:22px;margin-top:6px}
+  .timeline::before{content:'';position:absolute;left:6px;top:4px;bottom:4px;width:2px;background:var(--border)}
+  .tl-item{position:relative;padding-bottom:13px}
+  .tl-item::before{content:'';position:absolute;left:-20px;top:3px;width:11px;height:11px;border-radius:50%;background:#fff;border:2px solid var(--indigo)}
+  .tl-item.warranty::before{border-color:var(--emerald)}
+  .tl-item.decline::before{border-color:var(--amber)}
+  .tl-item.current::before{border-color:var(--coral);background:var(--coral)}
+  .tl-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .tl-date{font-size:10.5px;color:var(--mute);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .tl-title{font-weight:600;font-size:12.5px}
+  .tl-tag{font-size:10px;padding:1px 6px;border-radius:4px;background:var(--soft);color:var(--body)}
+  .tl-tag.warn{background:var(--amber-soft);color:#b45309}
+  .tl-tag.good{background:var(--emerald-soft);color:#065f46}
+  .tl-tag.risk{background:var(--coral-soft);color:#991b1b}
+  .tl-meta{font-size:11.5px;color:var(--body);margin-top:2px}
+  .tl-meta .cost{color:var(--ink);font-weight:500}
+
+  .modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:200}
+  .modal{background:#fff;border-radius:14px;padding:24px;min-width:360px;max-width:440px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+  .modal h3{font-size:14px;margin-bottom:4px}
+  .modal p{color:var(--body);font-size:12.5px;margin-bottom:14px}
+  .ringing{width:64px;height:64px;border-radius:50%;background:var(--emerald);color:#fff;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;animation:ring 1.2s infinite;font-size:26px}
+  @keyframes ring{0%{box-shadow:0 0 0 0 rgba(16,185,129,.5)}70%{box-shadow:0 0 0 18px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+  .modal-actions{display:flex;gap:8px;justify-content:center}
+
+  .dropdown{position:relative;display:inline-block}
+  .dropdown-menu{position:absolute;top:calc(100% + 4px);right:0;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 18px rgba(15,23,42,.08);min-width:180px;padding:6px;z-index:50;display:none}
+  .dropdown.open .dropdown-menu{display:block}
+  .dd-item{padding:7px 10px;border-radius:6px;font-size:12px;cursor:pointer;display:flex;gap:8px;align-items:center}
+  .dd-item:hover{background:var(--soft)}
+  .dd-hdr{padding:4px 10px;font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.3px}
+
+  .empty-state{padding:30px;text-align:center}
+  .empty-state .icon{font-size:28px;color:var(--mute);margin-bottom:6px}
+  .empty-state .msg{font-size:13px;color:var(--body)}
+  .empty-state .hint{font-size:11.5px;color:var(--mute);margin-top:3px}
+
+  .resolved-banner{background:var(--emerald-soft);color:#065f46;padding:6px 14px;font-size:12px;border-radius:8px;margin-bottom:12px;display:flex;gap:8px;align-items:center}
+  .ignored-banner{background:var(--soft);color:var(--body);padding:6px 14px;font-size:12px;border-radius:8px;margin-bottom:12px;display:flex;gap:8px;align-items:center}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">Customer Queue <span class="sub">· Employee workspace · Dealership Operations</span></div>
+    <div class="user-chip"><span class="avatar mine">PN</span> Piotr Nowak · Service advisor</div>
+  </header>
+
+  <div class="filterbar">
+    <div class="fb-row">
+      <div class="fb-section">
+        <span class="fb-section-title">Channel</span>
+        <div class="fb-group" id="chanTabs"></div>
+      </div>
+      <div class="fb-divider"></div>
+      <div class="fb-section">
+        <span class="fb-section-title">Status</span>
+        <div class="fb-group" id="statusTabs"></div>
+      </div>
+      <div class="search-wrap" id="searchWrap">
+        <span class="icon">⌕</span>
+        <input id="searchIn" placeholder="Search name, plate, phone, reason, or keyword..."/>
+        <button class="clear" id="searchClear">clear</button>
+      </div>
+      <div class="kbdhint"><span class="kbd">↑</span><span class="kbd">↓</span> nav · <span class="kbd">R</span> resolve · <span class="kbd">I</span> ignore · <span class="kbd">Esc</span> close</div>
+    </div>
+    <div class="fb-secondary">
+      <span class="fb-section-title">Filter</span>
+      <select class="select" id="deptSel">
+        <option value="all">All departments</option>
+        <option value="Service">Service</option>
+        <option value="Sales">Sales</option>
+        <option value="Parts">Parts</option>
+        <option value="Body Shop">Body Shop</option>
+      </select>
+      <button class="pill urgent" id="urgentBtn">! Urgent only</button>
+      <button class="pill" id="mineBtn">My queue</button>
+      <div class="fb-divider"></div>
+      <span class="fb-section-title">Sort</span>
+      <select class="select" id="sortSel">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="urgency">Urgency</option>
+        <option value="sentiment">Negative first</option>
+      </select>
+      <button class="clear-all" id="clearAll" disabled style="margin-left:auto">↻ Clear filters</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <div class="queue" id="queue"></div>
+    <div class="detail" id="detail"></div>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+// ==================== DATA ====================
+const ME = 'PN';
+const STAFF = {
+  PN:{name:'P. Nowak',dept:'Service'},
+  JL:{name:'J. Lewandowska',dept:'Service'},
+  MZ:{name:'M. Zając',dept:'Service'},
+  RJ:{name:'R. Jankowski',dept:'Service'},
+  KW:{name:'K. Wójcik',dept:'Sales'},
+  AK:{name:'A. Krawczyk',dept:'Sales'},
+  MK:{name:'M. Kowalski',dept:'Sales'},
+  KS:{name:'K. Sikora',dept:'Parts'}
+};
+
+const today = '2026-04-19';
+const yest  = '2026-04-18';
+const w1ago = '2026-04-12';
+
+const data = [
+  {
+    id:1, channel:'call', reason:'Complaint — no callback', urgent:true,
+    customer:'Anna Kowalska', phone:'+48 502 334 110',
+    vehicle:{plate:'WA 5829K', make:'Audi', model:'A4 Avant', year:2021, vin:'WAUZZZ8K4MA012345', mileage:'36 800 km', ownerSince:'2021-06', warranty:'ext'},
+    sentiment:'neg', dept:'Service', assignee:null,
+    time:'14:20', dateLabel:'Today · 14:20', sortKey:20260419*10000+1420,
+    summary:"3rd attempted contact about transmission jerk. Claims no callback since Tuesday. Threatened public review + competitor move.",
+    signals:['competitor-mention','review-risk','repeat-contact','escalated'],
+    aiBullets:[
+      "Customer has contacted 3 times about transmission jerk on cold start.",
+      "Mentioned Wróblewski Audi as an alternative if not resolved today.",
+      "Vehicle out of factory warranty (Y5) but has extended powertrain coverage.",
+      "Recommended action: call back within 30 min, offer diagnostic appointment + courtesy car."
+    ],
+    transcript:[
+      {t:'14:20:03', spk:'customer', text:"This is the third time I'm calling. Nobody has gotten back to me since Tuesday about my transmission.", hi:true},
+      {t:'14:20:18', spk:'ai',       text:"I'm sorry, Anna. I can see the prior calls. Let me connect you to Piotr, your service advisor — he'll call you within 10 minutes."},
+      {t:'14:20:32', spk:'customer', text:"If I don't hear back today I'm going to Wróblewski Audi. Third time. And I'm leaving a review.", hi:true},
+      {t:'14:20:46', spk:'ai',       text:"Understood. I've flagged this as urgent and scheduled an immediate callback. Piotr will call +48 502 334 110."},
+      {t:'14:20:55', spk:'customer', text:"Fine. But within the hour."},
+      {t:'14:21:02', spk:'ai',       text:"Confirmed. You'll hear from us shortly."}
+    ],
+    history:[
+      {date:today+' 14:20', channel:'call', title:'Complaint — 3rd call about transmission', snip:'"Nobody called me back." Escalated to human agent.', outcome:'pending', current:true},
+      {date:yest+' 16:45',  channel:'call', title:'Call — transmission follow-up',            snip:'Customer asked if diagnostic was scheduled. AI: "advisor will follow up."', outcome:'unresolved'},
+      {date:yest+' 11:02',  channel:'call', title:'AI callback on missed call',               snip:'Reported jerk when shifting. Booking intent captured, needed advisor input.', outcome:'unresolved'},
+      {date:yest+' 10:40',  channel:'call', title:'Inbound call (missed, after-hours)',       snip:'Ring-out 42s. AI SMS sent automatically.', outcome:'missed'},
+      {date:yest+' 09:15',  channel:'sms',  title:'SMS — initial report',                      snip:'"Car is making a weird jerk when shifting, is this covered?"', outcome:'resolved'}
+    ],
+    serviceHistory:[
+      {date:'2026-04-19', title:'Transmission jerk reported',  tag:'open',   tagType:'risk', meta:'Pending diagnostic — RO not yet opened.',           current:true},
+      {date:'2026-02-02', title:'Oil + filter change (36k km)', tag:'RO #27455', meta:'Labor 1.2h · PLN 720 · Tech: A. Kamiński'},
+      {date:'2025-10-15', title:'Clutch diagnosis',             tag:'Declined', tagType:'warn', meta:'Quote PLN 4,200 — customer deferred decision.'},
+      {date:'2025-06-08', title:'Summer tires + brake inspection', tag:'RO #25102', meta:'Labor 1.5h · PLN 340 · Tech: S. Pietrzak'},
+      {date:'2024-12-20', title:'Infotainment reset',           tag:'Warranty', tagType:'good', meta:'OEM claim — no charge.'},
+      {date:'2024-11-12', title:'Oil + filter change (24k km)', tag:'RO #23441', meta:'Labor 1.1h · PLN 680 · Tech: A. Kamiński'},
+      {date:'2021-06-14', title:'Vehicle delivered',            tag:'New',      tagType:'good', meta:'Purchase by Anna Kowalska · 4-year warranty (expired 2025-06).'}
+    ]
+  },
+  {
+    id:2, channel:'sms', reason:'Booking — oil change', urgent:false,
+    customer:'Piotr Wiśniewski', phone:'+48 606 221 905',
+    vehicle:{plate:'WB 2241T', make:'Škoda', model:'Octavia', year:2022, vin:'TMBJH9NE5N0123456', mileage:'58 400 km', ownerSince:'2022-03', warranty:'active'},
+    sentiment:'pos', dept:'Service', assignee:null,
+    time:'11:48', dateLabel:'Today · 11:48', sortKey:20260419*10000+1148,
+    summary:"Wants oil change next Saturday, flexible AM/PM. Mentioned 'slight brake noise' — opportunity for diagnostic add-on.",
+    signals:['upsell-potential','booking-ready'],
+    aiBullets:[
+      "Requested oil change appointment for Saturday 2026-04-25.",
+      "Flexible on time — AM or PM both work.",
+      "Casually mentioned brake noise when braking at low speed — possible pad wear.",
+      "Recommended action: confirm Sat 09:30 slot + upsell brake inspection (free with service)."
+    ],
+    transcript:[
+      {t:'11:48', spk:'customer', text:"Hey, can I get an oil change next Saturday? AM or PM works."},
+      {t:'11:48', spk:'ai',       text:"Hi Piotr — yes! I can offer Sat 2026-04-25 at 09:30 or 14:00. Also, is everything else running well?"},
+      {t:'11:50', spk:'customer', text:"09:30 is fine. Honestly there's a slight noise when I brake at low speed, not sure if important."},
+      {t:'11:50', spk:'ai',       text:"Booked — Sat 09:30. I've added a free brake inspection alongside the oil change. Anything else?"},
+      {t:'11:51', spk:'customer', text:"No thanks. See you Saturday."}
+    ],
+    history:[
+      {date:today+' 11:48', channel:'sms',  title:'SMS — booking + brake mention', snip:'Oil change Sat 09:30 confirmed. Brake inspection added.', outcome:'resolved', current:true},
+      {date:'2026-01-15',   channel:'call', title:'Tire changeover (winter→summer)', snip:'Booked via call, completed 2026-03-28.',                 outcome:'resolved'},
+      {date:'2025-10-03',   channel:'sms',  title:'Service reminder reply',          snip:'"Thanks, will schedule soon."',                          outcome:'resolved'}
+    ],
+    serviceHistory:[
+      {date:'2026-04-25', title:'Oil change + brake inspection (upcoming)', tag:'scheduled', tagType:'good', meta:'Saturday 09:30 · Advisor: P. Nowak', current:true},
+      {date:'2026-03-28', title:'Summer tire changeover',                    tag:'RO #27812', meta:'Labor 0.8h · PLN 180 · Tech: D. Szulc'},
+      {date:'2025-10-22', title:'Oil + filter + cabin filter',               tag:'RO #26340', meta:'Labor 1.3h · PLN 840 · Tech: A. Kamiński'},
+      {date:'2025-05-04', title:'30k service',                               tag:'RO #24888', meta:'Labor 2.8h · PLN 1,640'},
+      {date:'2022-03-18', title:'Vehicle delivered',                         tag:'New',      tagType:'good', meta:'Purchased · 2-year warranty active until 2026-03.'}
+    ]
+  },
+  {
+    id:3, channel:'email', reason:'New vehicle quote — Audi A6 Avant', urgent:false,
+    customer:'Jan Kowalczyk', phone:'+48 501 448 920',
+    vehicle:{plate:'—', make:'Prospect', model:'— (no vehicle)', year:'', vin:'—', mileage:'—', ownerSince:'', warranty:'none'},
+    sentiment:'neu', dept:'Sales', assignee:'KW',
+    time:'10:12', dateLabel:'Today · 10:12', sortKey:20260419*10000+1012,
+    summary:"Formal inquiry for A6 Avant configuration + leasing quote. Budget implied ~350k PLN. BMW 5 Series mentioned as alternative.",
+    signals:['competitor-mention','high-value','qualified-lead'],
+    aiBullets:[
+      "Asked for A6 Avant 50 TDI configuration + 3-year operating lease quote.",
+      "Hints at budget ceiling ~350 000 PLN monthly-equivalent ~4 800 PLN.",
+      "Mentions 'comparing to BMW 530d xDrive'.",
+      "Recommended action: send pre-configured quote with leasing scenarios within 2 hours; offer test drive slot."
+    ],
+    transcript:[
+      {t:'10:12', spk:'customer', text:"Subject: A6 Avant 50 TDI — config + leasing\\n\\nDzień dobry,\\n\\nI'd like a concrete quote on the A6 Avant 50 TDI in Sport trim, Daytona gray, with the tech + comfort packages. 3-year operating lease, 25 000 km/year.\\n\\nComparing to the BMW 530d xDrive — would appreciate a competitive offer. Budget ceiling ~4 800 PLN/mo.\\n\\nDziękuję,\\nJan Kowalczyk"}
+    ],
+    history:[
+      {date:today+' 10:12', channel:'email', title:'Email — A6 Avant quote request', snip:'Spec + leasing terms + BMW comparison.', outcome:'pending', current:true},
+      {date:'2026-04-10',   channel:'email', title:'Website form — A6 brochure',    snip:'Downloaded Audi A6 Avant brochure.',    outcome:'resolved'}
+    ],
+    serviceHistory:[
+      {date:'—', title:'No vehicle history — prospect', tag:'prospect', meta:'First-time buyer with this dealership.', current:true}
+    ]
+  },
+  {
+    id:4, channel:'call', reason:'Complaint — brake comeback', urgent:true,
+    customer:'Maria Dąbrowska', phone:'+48 514 772 301',
+    vehicle:{plate:'WX 9102P', make:'VW', model:'Golf 8', year:2019, vin:'WVWZZZ1KZKW123456', mileage:'92 300 km', ownerSince:'2019-09', warranty:'expired'},
+    sentiment:'neg', dept:'Service', assignee:'MZ',
+    time:'13:05', dateLabel:'Today · 13:05', sortKey:20260419*10000+1305,
+    summary:"Brake job 2 weeks ago; noise has returned. Demanding urgent appointment. Frustrated tone throughout.",
+    signals:['comeback','quality-risk','frustrated'],
+    aiBullets:[
+      "Reports squealing from front brakes — same symptom as work done on 2026-04-05.",
+      "Wants to be seen today, not flexible on timing.",
+      "Tone escalates throughout call; references '2 weeks and still broken'.",
+      "Recommended action: slot emergency diagnostic today, review tech notes from RO #28011, offer no-charge re-inspection."
+    ],
+    transcript:[
+      {t:'13:05:10', spk:'customer', text:"I just picked up the car two weeks ago after a brake job and the noise is back. This is unacceptable."},
+      {t:'13:05:25', spk:'ai',       text:"I'm sorry, Maria. Let me check — you had front pads and rotors done on April 5th. I'm routing you to a service advisor immediately.", hi:true},
+      {t:'13:05:40', spk:'customer', text:"I need to bring it in today. Not next week — today."},
+      {t:'13:05:48', spk:'ai',       text:"Understood. I'm logging this as a comeback — no-charge re-inspection. M. Zając will call you in under 15 minutes."},
+      {t:'13:05:58', spk:'customer', text:"I want to speak to the manager if it happens again."}
+    ],
+    history:[
+      {date:today+' 13:05', channel:'call', title:'Complaint — brake noise returned', snip:'Same symptom as RO #28011.', outcome:'pending', current:true},
+      {date:'2026-04-05',   channel:'call', title:'Pickup confirmation',             snip:'Picked up post brake job. Satisfaction captured: 4/5.', outcome:'resolved'},
+      {date:'2026-04-02',   channel:'sms',  title:'Drop-off reminder',                snip:'Confirmed drop-off 08:00.',                           outcome:'resolved'},
+      {date:'2026-03-28',   channel:'call', title:'Initial complaint — brake squeal', snip:'Booked for 2026-04-02. Quote: PLN 2,100.',            outcome:'resolved'}
+    ],
+    serviceHistory:[
+      {date:'2026-04-19', title:'Brake noise returned',           tag:'comeback', tagType:'risk', meta:'Same symptom post RO #28011 — no-charge re-inspection today.', current:true},
+      {date:'2026-04-05', title:'Front brake pads + rotors',      tag:'RO #28011', meta:'Labor 2.6h · PLN 2,100 · Tech: W. Olszewski'},
+      {date:'2025-11-18', title:'Annual inspection + oil',         tag:'RO #26662', meta:'Labor 1.8h · PLN 1,120 · Tech: A. Kamiński'},
+      {date:'2025-04-22', title:'Summer tires + filter',           tag:'RO #24320', meta:'Labor 1.1h · PLN 310 · Tech: D. Szulc'},
+      {date:'2024-10-14', title:'Timing belt + water pump',        tag:'RO #22109', meta:'Labor 5.4h · PLN 3,980 · Tech: W. Olszewski'}
+    ]
+  },
+  {
+    id:5, channel:'sms', reason:'Status query — is my car ready?', urgent:false,
+    customer:'Tomasz Lewandowski', phone:'+48 607 880 145',
+    vehicle:{plate:'WN 4521R', make:'Škoda', model:'Superb', year:2020, vin:'TMBBH7NP4L0234567', mileage:'101 200 km', ownerSince:'2020-07', warranty:'expired'},
+    sentiment:'neu', dept:'Service', assignee:'JL',
+    time:'10:40', dateLabel:'Today · 10:40', sortKey:20260419*10000+1040,
+    summary:"Asking if car is ready for 17:00 pickup. Dropped off 09:00 for inspection + oil.",
+    signals:['status-check','time-sensitive'],
+    aiBullets:[
+      "Drop-off today 09:00; asked for 17:00 pickup.",
+      "Work scope: 100k inspection + oil service. ETA in DMS: 15:30.",
+      "AI can auto-reply with status once RO is closed.",
+      "Recommended action: no human needed — AI will confirm when RO closes."
+    ],
+    transcript:[
+      {t:'10:40', spk:'customer', text:"Is my Superb ready? Was hoping for 17:00 pickup."},
+      {t:'10:40', spk:'ai',       text:"Hi Tomasz — your 100k inspection + oil is in progress, ETA 15:30. We'll SMS you the moment it's ready. 17:00 pickup works comfortably."},
+      {t:'10:41', spk:'customer', text:"Great, thanks."}
+    ],
+    history:[
+      {date:today+' 10:40', channel:'sms',  title:'Status query (AI-resolved)', snip:'ETA 15:30 confirmed.',  outcome:'resolved', current:true},
+      {date:today+' 08:59', channel:'sms',  title:'Drop-off check-in',            snip:'Keys received. Advisor J. Lewandowska.', outcome:'resolved'},
+      {date:'2025-10-12',   channel:'call', title:'Oil service booking',          snip:'Booked + completed RO #26411.',          outcome:'resolved'}
+    ],
+    serviceHistory:[
+      {date:'2026-04-19', title:'100k inspection + oil',          tag:'in progress', tagType:'warn', meta:'RO #28445 · ETA 15:30 · Tech: S. Pietrzak',  current:true},
+      {date:'2025-10-12', title:'Oil + filter',                    tag:'RO #26411', meta:'Labor 1.2h · PLN 760'},
+      {date:'2025-04-18', title:'Summer tires + brake fluid',      tag:'RO #24209', meta:'Labor 1.6h · PLN 610'},
+      {date:'2024-09-05', title:'Timing chain noise — diagnosed',  tag:'Declined', tagType:'warn', meta:'Quote PLN 5,800 — declined. Still noted in file.'}
+    ]
+  },
+  {
+    id:6, channel:'email', reason:'Warranty claim — coolant leak', urgent:false,
+    customer:'Aleksandra Zielińska', phone:'+48 603 112 778',
+    vehicle:{plate:'WY 7734M', make:'Audi', model:'Q5 Sportback', year:2023, vin:'WA1LAAFY4P2345678', mileage:'22 100 km', ownerSince:'2023-11', warranty:'active'},
+    sentiment:'neu', dept:'Service', assignee:'RJ',
+    time:'09:20', dateLabel:'Today · 09:20', sortKey:20260419*10000+920,
+    summary:"Emailed photo of coolant puddle under Q5. Asks if covered under warranty (vehicle is 17 months old).",
+    signals:['warranty-eligible','photo-attached','documentation-ready'],
+    aiBullets:[
+      "Q5 Sportback (2023) well within 4-year factory warranty.",
+      "Coolant leak photo attached — appears to be lower hose area.",
+      "Recommended action: confirm warranty coverage, book diagnostic within 48h, offer loaner."
+    ],
+    transcript:[
+      {t:'09:20', spk:'customer', text:"Subject: Coolant puddle under Q5 — covered?\\n\\nDzień dobry,\\n\\nI found a small green puddle under my car this morning. Photo attached. The car is from November 2023 — still under warranty? Can you fit me in this week?\\n\\nPozdrawiam,\\nAleksandra"}
+    ],
+    history:[
+      {date:today+' 09:20', channel:'email', title:'Warranty inquiry + photo',  snip:'Coolant leak, photo attached.',  outcome:'pending', current:true},
+      {date:'2025-11-14',   channel:'sms',   title:'12-month service reminder',  snip:'Booked + completed 2025-11-21.',  outcome:'resolved'},
+      {date:'2024-11-20',   channel:'call',  title:'First-year satisfaction',     snip:'NPS 9/10. No issues.',             outcome:'resolved'}
+    ],
+    serviceHistory:[
+      {date:'2026-04-19', title:'Coolant leak reported (email)',    tag:'open', tagType:'warn', meta:'Warranty-eligible · diagnostic pending.', current:true},
+      {date:'2025-11-21', title:'12-month inspection',              tag:'RO #26720', tagType:'good', meta:'No issues · Warranty service · no charge.'},
+      {date:'2023-11-06', title:'Vehicle delivered',                 tag:'New',      tagType:'good', meta:'4-year warranty active until 2027-11.'}
+    ]
+  },
+  {
+    id:7, channel:'call', reason:'Test drive — Audi Q3', urgent:false,
+    customer:'Kamil Szymański', phone:'+48 509 336 114',
+    vehicle:{plate:'—', make:'Prospect', model:'— (no vehicle)', year:'', vin:'—', mileage:'—', ownerSince:'', warranty:'none'},
+    sentiment:'pos', dept:'Sales', assignee:'AK',
+    time:'yesterday 20:18', dateLabel:'Yesterday · 20:18 (after-hours)', sortKey:20260418*10000+2018,
+    summary:"After-hours call — AI captured test-drive intent for Audi Q3 next Tuesday. Positive engagement.",
+    signals:['after-hours-capture','qualified-lead','booking-ready'],
+    aiBullets:[
+      "After-hours inbound call (20:18) captured by AI — would have been lost otherwise.",
+      "Wants to test-drive Audi Q3 next Tuesday, prefers 35 TFSI or 40 TDI.",
+      "Budget: trading in 2018 Tiguan; looking at 3-year lease.",
+      "Recommended action: confirm Tue 2026-04-22 14:00 slot; prepare Q3 demo car with both engines if possible."
+    ],
+    transcript:[
+      {t:'20:18:04', spk:'customer', text:"Hi, I was hoping to book a test drive for an Audi Q3 sometime next week."},
+      {t:'20:18:14', spk:'ai',       text:"Of course! I can offer Tuesday 14:00 or Wednesday 11:00. Which works?"},
+      {t:'20:18:21', spk:'customer', text:"Tuesday's great. Is the 35 TFSI available? Or 40 TDI, I'm open."},
+      {t:'20:18:30', spk:'ai',       text:"I'll request both to be prepped. Budget-wise, are you buying, leasing, or considering a trade-in?"},
+      {t:'20:18:45', spk:'customer', text:"Leasing, 3 years. I'd trade my 2018 Tiguan."},
+      {t:'20:18:55', spk:'ai',       text:"Perfect. I've booked Tuesday 14:00 and noted trade-in appraisal. Your sales advisor will confirm tomorrow."}
+    ],
+    history:[
+      {date:yest+' 20:18', channel:'call', title:'After-hours test drive request', snip:'Q3 Tue 14:00 booked; trade-in noted.', outcome:'resolved', current:true}
+    ],
+    serviceHistory:[
+      {date:'—', title:'No vehicle history — prospect', tag:'new lead', tagType:'good', meta:'Captured after-hours by AI · hot prospect.', current:true}
+    ]
+  },
+  {
+    id:8, channel:'email', reason:'Parts inquiry — side mirror', urgent:false,
+    customer:'Halina Kamińska', phone:'+48 607 442 330',
+    vehicle:{plate:'WG 1188K', make:'VW', model:'Passat B8', year:2018, vin:'WVWZZZ3CZJE456789', mileage:'148 600 km', ownerSince:'2018-05', warranty:'expired'},
+    sentiment:'neu', dept:'Parts', assignee:'KS',
+    time:'yesterday 15:30', dateLabel:'Yesterday · 15:30', sortKey:20260418*10000+1530,
+    summary:"Asking about right-side mirror availability. Part has 3-day backorder — flagged to offer loaner mirror cap.",
+    signals:['backorder','parts-only'],
+    aiBullets:[
+      "Requested right-side external mirror assembly for VW Passat B8 2018.",
+      "Part is on 3-day backorder from VW Poland warehouse.",
+      "Price confirmed: PLN 1,240 incl. painting to match.",
+      "Recommended action: reply with ETA, offer booking for install slot once part arrives."
+    ],
+    transcript:[
+      {t:'15:30', spk:'customer', text:"Subject: Passat side mirror\\n\\nDzień dobry,\\nMy right-side mirror was damaged. Can you check if you have the assembly in stock? Car: Passat B8 2018, plate WG 1188K. I'd need it painted to match.\\n\\nDziękuję, Halina"}
+    ],
+    history:[
+      {date:yest+' 15:30', channel:'email', title:'Parts inquiry — mirror assembly', snip:'Right side, painted.', outcome:'pending', current:true},
+      {date:'2025-12-08',  channel:'call',  title:'Winter tire swap booking',       snip:'Completed 2025-12-15.',   outcome:'resolved'}
+    ],
+    serviceHistory:[
+      {date:'2026-04-18', title:'Side mirror request',      tag:'parts', tagType:'warn', meta:'Backorder 3 days · PLN 1,240 w/ paint.', current:true},
+      {date:'2025-12-15', title:'Winter tire changeover',    tag:'RO #27011', meta:'Labor 0.8h · PLN 200'},
+      {date:'2025-05-02', title:'Summer tires + wiper blades', tag:'RO #24411', meta:'Labor 1.0h · PLN 380'},
+      {date:'2024-11-20', title:'DSG oil change (100k)',      tag:'RO #22440', meta:'Labor 2.5h · PLN 1,680'}
+    ]
+  },
+  {
+    id:9, channel:'sms', reason:'Declined service — rebook request', urgent:false,
+    customer:'Marek Jabłoński', phone:'+48 602 771 449',
+    vehicle:{plate:'WL 5560J', make:'Škoda', model:'Kodiaq', year:2021, vin:'TMBLJ9NU9M8567890', mileage:'71 400 km', ownerSince:'2021-04', warranty:'active'},
+    sentiment:'pos', dept:'Service', assignee:null,
+    time:'yesterday 11:14', dateLabel:'Yesterday · 11:14', sortKey:20260418*10000+1114,
+    summary:"Declined brake-fluid flush 6 weeks ago — now asks to add it to next visit. Positive engagement.",
+    signals:['declined-recovery','upsell-ready','engaged'],
+    aiBullets:[
+      "On 2026-03-05 customer declined a PLN 320 brake-fluid flush.",
+      "Now asking to rebook — flexible on date.",
+      "Revenue saved: PLN 320 (plus possible add-ons at next visit).",
+      "Recommended action: offer 2-week booking window + combine with upcoming 75k interval."
+    ],
+    transcript:[
+      {t:'11:14', spk:'customer', text:"Hey, I skipped the brake fluid flush last time. Can we add it to my next visit?"},
+      {t:'11:14', spk:'ai',       text:"Hi Marek — great! You're due for your 75k service soon too. I can bundle both — cheapest option. Would 2026-05-08 at 10:00 work?"},
+      {t:'11:15', spk:'customer', text:"Sounds perfect. Book it."}
+    ],
+    history:[
+      {date:yest+' 11:14',  channel:'sms',  title:'Declined-service recovery', snip:'Brake fluid flush rebooked + 75k bundle.', outcome:'pending', current:true},
+      {date:'2026-03-05',   channel:'call', title:'Service pickup',              snip:'Declined brake-fluid flush. Otherwise satisfied.', outcome:'resolved'},
+      {date:'2025-09-22',   channel:'sms',  title:'Service reminder',            snip:'Confirmed 2025-10-02 appointment.',         outcome:'resolved'}
+    ],
+    serviceHistory:[
+      {date:'2026-05-08', title:'75k service + brake-fluid flush (upcoming)', tag:'scheduled', tagType:'good', meta:'Bundle — estimated PLN 2,160.', current:true},
+      {date:'2026-03-05', title:'50k interval service',                        tag:'RO #27640', meta:'Labor 2.2h · PLN 1,480 · brake flush declined'},
+      {date:'2025-10-02', title:'Oil + diagnostic',                            tag:'RO #26155', meta:'Labor 1.4h · PLN 860'},
+      {date:'2025-04-10', title:'Summer tires',                                tag:'RO #24055', meta:'Labor 0.8h · PLN 210'}
+    ]
+  },
+  {
+    id:10, channel:'call', reason:'Leasing renewal inquiry', urgent:false,
+    customer:'Beata Woźniak', phone:'+48 514 007 882',
+    vehicle:{plate:'WO 3391B', make:'Audi', model:'A3 Sportback', year:2023, vin:'WAUZZZGY4P1078901', mileage:'41 900 km', ownerSince:'2023-05', warranty:'active'},
+    sentiment:'pos', dept:'Sales', assignee:'KW',
+    time:'yesterday 09:45', dateLabel:'Yesterday · 09:45', sortKey:20260418*10000+945,
+    summary:"Lease matures August 2026 (4 months). Asking about renewal vs. buyout. Monthly cap ~1,800 PLN.",
+    signals:['renewal-eligible','qualified-lead','retention-opportunity'],
+    aiBullets:[
+      "Current A3 lease matures 2026-08-15 (4 months out).",
+      "Open to renewal on a new A3, max 1,800 PLN/month.",
+      "Mentioned spouse prefers A3 over Q2.",
+      "Recommended action: prepare 2 renewal scenarios (new A3 + Q2) + buyout number; call back to walk through."
+    ],
+    transcript:[
+      {t:'09:45:08', spk:'customer', text:"Hi, my lease on the A3 ends in August. What are my options?"},
+      {t:'09:45:20', spk:'ai',       text:"Hello Beata — you have three options: renew with a new A3, consider buyout, or swap to a different model. What monthly target are you comfortable with?"},
+      {t:'09:45:35', spk:'customer', text:"Around 1,800 PLN. Ideally I'd stick with an A3 — my husband likes it better than the Q2."},
+      {t:'09:45:50', spk:'ai',       text:"Understood. Your sales advisor K. Wójcik will prepare two renewal scenarios + a buyout number and call you back today."},
+      {t:'09:45:58', spk:'customer', text:"Perfect, thanks."}
+    ],
+    history:[
+      {date:yest+' 09:45',  channel:'call', title:'Leasing renewal inquiry', snip:'A3 renewal, ceiling 1,800 PLN.', outcome:'pending', current:true},
+      {date:'2026-02-12',   channel:'sms',  title:'Mid-lease check-in',       snip:'Satisfaction 10/10.',           outcome:'resolved'},
+      {date:'2025-05-20',   channel:'call', title:'First-year satisfaction',  snip:'NPS 10/10.',                    outcome:'resolved'}
+    ],
+    serviceHistory:[
+      {date:'2026-04-18', title:'Lease renewal conversation',  tag:'sales', tagType:'good', meta:'Maturity 2026-08-15 · 4-month runway.', current:true},
+      {date:'2026-02-06', title:'24-month inspection',          tag:'RO #27488', meta:'Warranty service · no charge.'},
+      {date:'2025-05-18', title:'12-month inspection',          tag:'RO #24720', meta:'Warranty service · no charge.'},
+      {date:'2023-05-19', title:'Vehicle delivered (lease)',    tag:'Lease',   tagType:'good', meta:'3-yr lease · 60k km allowance · matures 2026-08-15.'}
+    ]
+  },
+  {
+    id:11, channel:'call', reason:'Roadside — car won\'t start', urgent:true,
+    customer:'Jakub Kowal', phone:'+48 505 994 330',
+    vehicle:{plate:'WI 8821J', make:'VW', model:'Tiguan', year:2020, vin:'WVGZZZ5NZLW678901', mileage:'118 200 km', ownerSince:'2020-10', warranty:'expired'},
+    sentiment:'neu', dept:'Service', assignee:null,
+    time:'12:22', dateLabel:'Today · 12:22', sortKey:20260419*10000+1222,
+    summary:"Stalled on the motorway shoulder. Needs tow + loaner. Out-of-warranty.",
+    signals:['roadside','loaner-needed','time-sensitive'],
+    aiBullets:[
+      "Vehicle won't start, stopped on M1 shoulder near Łódź.",
+      "Requested tow + replacement car for business meeting tomorrow.",
+      "Out of warranty — customer will pay; insurance assistance unclear.",
+      "Recommended action: dispatch tow partner, confirm loaner availability, SMS ETA back."
+    ],
+    transcript:[
+      {t:'12:22:05', spk:'customer', text:"My car won't start. I'm on the M1 shoulder near Łódź. I have a meeting tomorrow — I need a loaner."},
+      {t:'12:22:22', spk:'ai',       text:"Stay safe, Jakub. I'm dispatching our partner tow service to your location — ETA ~55 minutes. For a loaner, our service team will confirm availability in 10 minutes."},
+      {t:'12:22:38', spk:'customer', text:"OK. Please hurry."},
+      {t:'12:22:45', spk:'ai',       text:"Tow confirmed. SMS with driver info incoming. Advisor will call about the loaner shortly."}
+    ],
+    history:[
+      {date:today+' 12:22', channel:'call', title:'Roadside assistance', snip:'Tow dispatched; loaner pending.', outcome:'pending', current:true},
+      {date:'2026-01-22',   channel:'sms',  title:'Winter service reminder', snip:'Confirmed 2026-02-04 booking.', outcome:'resolved'}
+    ],
+    serviceHistory:[
+      {date:'2026-04-19', title:'Roadside — no start',    tag:'open', tagType:'risk', meta:'Towing in progress · diagnosis pending.', current:true},
+      {date:'2026-02-04', title:'Winter service + battery test', tag:'RO #27388', tagType:'warn', meta:'Battery health 68% — replacement recommended, declined.'},
+      {date:'2025-10-12', title:'Annual inspection',      tag:'RO #26088', meta:'Labor 2.0h · PLN 1,340'},
+      {date:'2025-04-08', title:'Summer tires',            tag:'RO #24002', meta:'Labor 0.9h · PLN 260'}
+    ]
+  },
+  {
+    id:12, channel:'sms', reason:'NPS follow-up reply', urgent:false,
+    customer:'Ewa Nowakowska', phone:'+48 500 118 226',
+    vehicle:{plate:'WA 5529E', make:'Audi', model:'A1', year:2022, vin:'WAUAAAGB4NA789012', mileage:'28 700 km', ownerSince:'2022-09', warranty:'active'},
+    sentiment:'pos', dept:'Service', assignee:'JL',
+    time:'yesterday 17:55', dateLabel:'Yesterday · 17:55', sortKey:20260418*10000+1755,
+    summary:"Rated service 9/10. Praised technician; noted slow reception at checkout. Review-ask opportunity.",
+    signals:['nps-9','review-opportunity','positive-advocate'],
+    aiBullets:[
+      "Post-visit NPS survey response: 9/10 — promoter.",
+      "Positive feedback: 'technician was great, car drives perfectly'.",
+      "Constructive: 'checkout felt slow, waited 15 min after car was ready'.",
+      "Recommended action: send Google review ask today; log checkout feedback for ops review."
+    ],
+    transcript:[
+      {t:'17:55', spk:'customer', text:"9/10 — service was great, car drives perfectly. Reception at checkout was a bit slow though, waited 15 min after it was ready."},
+      {t:'17:55', spk:'ai',       text:"Thank you Ewa! So glad you're happy. Would you mind sharing your experience as a Google review? I can send the link now."},
+      {t:'17:57', spk:'customer', text:"Sure, send it."},
+      {t:'17:57', spk:'ai',       text:"Sent! Thank you — means a lot. I've also logged the checkout wait-time feedback for the team."}
+    ],
+    history:[
+      {date:yest+' 17:55', channel:'sms',  title:'NPS 9 + review ask',        snip:'Promoter · review link sent.', outcome:'resolved', current:true},
+      {date:yest+' 14:00', channel:'sms',  title:'Pickup confirmation',       snip:'Car collected.',                outcome:'resolved'},
+      {date:yest+' 12:30', channel:'sms',  title:'Work-complete notification', snip:'Ready for pickup.',             outcome:'resolved'}
+    ],
+    serviceHistory:[
+      {date:'2026-04-18', title:'Annual service + cabin filter',  tag:'RO #28398', tagType:'good', meta:'Labor 1.6h · PLN 920 · Tech: A. Kamiński · NPS 9/10', current:true},
+      {date:'2025-09-24', title:'Oil + diagnostic',                tag:'RO #25988', meta:'Labor 1.3h · PLN 780'},
+      {date:'2022-09-18', title:'Vehicle delivered',               tag:'New',      tagType:'good', meta:'4-year warranty active until 2026-09.'}
+    ]
+  }
+];
+
+// ==================== STATE ====================
+let state = {
+  channel:'all', dept:'all', urgent:false, mine:false,
+  status:'open', sort:'newest', search:'',
+  selectedId:null, tab:'conversation',
+  expandedHist:null, // format: "id:index"
+  statusMap:{} // id -> 'resolved' | 'ignored'
+};
+
+// Past-interaction mini-transcripts (keyed by "itemId:historyIndex").
+// The item at index 0 of each history array is the current one (already in the main Conversation tab).
+const HISTORY_DETAIL = {
+  // Anna Kowalska
+  '1:1': {type:'call', duration:'0:48', sentiment:'neg',
+    oneLine:"Customer asked if the diagnostic was scheduled — AI couldn't commit, frustration escalating.",
+    aiBullets:["Customer followed up on yesterday's report — no progress communicated.","AI deferred to advisor; no firm time promised.","Second negative-sentiment touchpoint in a row — escalation risk rising."],
+    turns:[
+      {t:'16:45', spk:'customer', text:"Has anyone looked at my transmission issue yet?"},
+      {t:'16:45', spk:'ai',       text:"Your advisor Piotr has been notified. He'll follow up within the hour."},
+      {t:'16:46', spk:'customer', text:"I've been patient, but this is dragging."}
+    ]},
+  '1:2': {type:'call', duration:'1:12', sentiment:'neu',
+    oneLine:"AI callback after missed call — captured transmission-jerk symptom and flagged for diagnostic.",
+    aiBullets:["Symptom captured: jerk on cold-start shifting.","Warranty status clarified: factory expired, extended powertrain may apply.","Diagnostic flagged to advisor for booking — handoff required."],
+    turns:[
+      {t:'11:02', spk:'ai',       text:"Hi Anna — this is an automated callback for the call we missed. How can I help?"},
+      {t:'11:03', spk:'customer', text:"The car jerks when shifting, mostly on a cold start. Is this under warranty?"},
+      {t:'11:03', spk:'ai',       text:"Factory warranty expired in June but you hold extended powertrain coverage that may apply. I'll flag this for a diagnostic — your advisor will call to book."},
+      {t:'11:04', spk:'customer', text:"OK — thanks."}
+    ]},
+  '1:3': {type:'note', sentiment:'neu',
+    oneLine:"Missed inbound call — AI sent SMS follow-up automatically within 60s.",
+    aiBullets:["Ring-out 42s, no voicemail left.","Auto-SMS follow-up delivered at 10:41.","Recovered to AI callback at 11:02 (see next touchpoint)."],
+    noteText:'Missed inbound call · 42s ring-out · AI SMS follow-up sent automatically at 10:41.'},
+  '1:4': {type:'sms', msgCount:3, sentiment:'neu',
+    oneLine:"Initial text report of shifting jerk; customer deferred scheduling to the next day.",
+    aiBullets:["First mention of transmission symptom.","AI offered same-day window (11:00–13:00).","Customer deferred — no booking captured."],
+    turns:[
+      {t:'09:15', spk:'customer', text:"Car is making a weird jerk when shifting, is this covered?"},
+      {t:'09:15', spk:'ai',       text:"Thanks Anna — we'll review with service. Do you have time 11–1 to drop by?"},
+      {t:'09:17', spk:'customer', text:"Not today. Maybe tomorrow."}
+    ]},
+
+  // Piotr Wiśniewski
+  '2:1': {type:'call', duration:'0:24', sentiment:'pos',
+    oneLine:"Routine tire-changeover booking resolved in one turn.",
+    aiBullets:["Autonomous booking — no advisor touch required.","Calendar slot written to DMS.","Zero friction, positive tone."],
+    turns:[
+      {t:'09:12', spk:'customer', text:"Need to switch my winters to summers."},
+      {t:'09:12', spk:'ai',       text:"Sure — I can offer Mar 28 at 10:00."},
+      {t:'09:13', spk:'customer', text:"Perfect, book it."}
+    ]},
+  '2:2': {type:'sms', msgCount:2, sentiment:'neu',
+    oneLine:"Proactive service reminder — customer acknowledged but did not book.",
+    aiBullets:["Reminder delivered from DMS interval trigger.","Customer acknowledged, no booking in-session.","Booked 3 weeks later via separate call."],
+    turns:[
+      {t:'', spk:'ai',       text:"Hi Piotr — it's time for your oil service. Tap here to book."},
+      {t:'', spk:'customer', text:"Thanks, will schedule soon."}
+    ]},
+
+  // Jan Kowalczyk (prospect)
+  '3:1': {type:'note', sentiment:'neu',
+    oneLine:"Brochure download event — no conversation.",
+    aiBullets:["Web-form activity: A6 Avant brochure PDF downloaded.","Prospect added to warm-lead pool.","No outbound made yet — next action: sales advisor outreach."],
+    noteText:'Web form event — downloaded "Audi A6 Avant" brochure PDF on 2026-04-10. No immediate conversation.'},
+
+  // Maria Dąbrowska
+  '4:1': {type:'call', duration:'0:36', sentiment:'neu',
+    oneLine:"Pickup confirmation — customer rated the brake work 4/5.",
+    aiBullets:["Satisfaction captured at pickup.","4/5 — good but not great; latent concern?","Tech W. Olszewski's name mentioned — follow-up-ready."],
+    turns:[
+      {t:'10:15', spk:'customer', text:"Picking up the Golf. All good?"},
+      {t:'10:15', spk:'agent',    text:"All done, M. Zając did the brake work. Satisfaction?"},
+      {t:'10:16', spk:'customer', text:"4 out of 5."}
+    ]},
+  '4:2': {type:'sms', msgCount:2, sentiment:'pos',
+    oneLine:"Drop-off reminder — confirmed by customer.",
+    aiBullets:["Auto-reminder delivered 12h before slot.","Customer confirmed 08:00 drop-off.","Zero friction, on-time arrival."],
+    turns:[
+      {t:'', spk:'ai',       text:"Reminder — drop-off tomorrow 08:00 for brake work."},
+      {t:'', spk:'customer', text:"Confirmed, see you at 8."}
+    ]},
+  '4:3': {type:'call', duration:'1:05', sentiment:'neu',
+    oneLine:"Initial brake-squeal complaint; booked for April 2 with PLN 2,100 quote.",
+    aiBullets:["First report of brake squeal.","AI quoted pads + rotors at PLN 2,100.","Booking captured in DMS with no advisor touch."],
+    turns:[
+      {t:'14:22', spk:'customer', text:"I've got a squeal when braking — it's getting worse."},
+      {t:'14:22', spk:'ai',       text:"Sorry to hear. I can book you for April 2. Quote for pads + rotors would be PLN 2,100."},
+      {t:'14:23', spk:'customer', text:"Fine, book it."}
+    ]},
+
+  // Tomasz Lewandowski
+  '5:1': {type:'sms', msgCount:2, sentiment:'pos',
+    oneLine:"Automated drop-off check-in — acknowledged.",
+    aiBullets:["Drop-off auto-SMS sent at 08:59.","Customer replied positively.","Advisor J. Lewandowska auto-assigned."],
+    turns:[
+      {t:'08:59', spk:'customer', text:"Just dropped the Superb off — Tomasz L. Plate WN 4521R."},
+      {t:'08:59', spk:'ai',       text:"Got it Tomasz — your advisor J. Lewandowska has you checked in. We'll keep you posted."}
+    ]},
+  '5:2': {type:'call', duration:'0:22', sentiment:'pos',
+    oneLine:"Oil-service booking resolved autonomously in one turn.",
+    aiBullets:["Single-turn booking — AI handled end-to-end.","No advisor time consumed.","Positive customer tone."],
+    turns:[
+      {t:'10:04', spk:'customer', text:"Need an oil change this week?"},
+      {t:'10:04', spk:'ai',       text:"Yes — Oct 12 at 09:30 works. Booked."}
+    ]},
+
+  // Aleksandra Zielińska
+  '6:1': {type:'sms', msgCount:3, sentiment:'pos',
+    oneLine:"12-month service reminder converted to booking in 3 turns.",
+    aiBullets:["Proactive reminder off DMS 12-month trigger.","Customer engaged and counter-offered time.","AI confirmed — fully autonomous booking."],
+    turns:[
+      {t:'', spk:'ai',       text:"Aleksandra — your 12-month Q5 inspection is due. Can we book November 21?"},
+      {t:'', spk:'customer', text:"Yes please, 09:00 if possible."},
+      {t:'', spk:'ai',       text:"Booked — Nov 21 at 09:00. See you then."}
+    ]},
+  '6:2': {type:'call', duration:'0:55', sentiment:'pos',
+    oneLine:"First-year satisfaction call — 9/10 NPS, no issues.",
+    aiBullets:["Proactive NPS touchpoint.","Score 9/10 — promoter.","No complaints captured — review-ask opportunity open."],
+    turns:[
+      {t:'', spk:'ai',       text:"Hi Aleksandra — 12-month satisfaction check-in. Any issues with your Q5?"},
+      {t:'', spk:'customer', text:"None at all. I'd rate the experience 9/10."},
+      {t:'', spk:'ai',       text:"Wonderful — thanks for choosing us."}
+    ]},
+
+  // Halina Kamińska
+  '8:1': {type:'call', duration:'0:18', sentiment:'neu',
+    oneLine:"Winter tire booking — resolved in one turn.",
+    aiBullets:["Single-turn booking.","Routine job, no add-ons offered.","Customer tone neutral."],
+    turns:[
+      {t:'', spk:'customer', text:"Need the winter tires mounted."},
+      {t:'', spk:'ai',       text:"Dec 15 at 11:00 OK?"},
+      {t:'', spk:'customer', text:"Works."}
+    ]},
+
+  // Marek Jabłoński
+  '9:1': {type:'call', duration:'0:42', sentiment:'neu',
+    oneLine:"Service pickup — customer declined PLN 320 brake fluid flush.",
+    aiBullets:["Decline logged in DMS with category = 'brake fluid'.","Opportunity added to 90-day follow-up queue.","Customer polite; no friction around decline."],
+    turns:[
+      {t:'', spk:'agent',    text:"All done Marek. One thing — we recommended a brake fluid flush, PLN 320. Proceed?"},
+      {t:'', spk:'customer', text:"I'll skip it for now."},
+      {t:'', spk:'agent',    text:"No problem, I've noted it in the record so we can revisit."}
+    ]},
+  '9:2': {type:'sms', msgCount:2, sentiment:'pos',
+    oneLine:"Service reminder → booking confirmed in 2 turns.",
+    aiBullets:["Reminder from DMS interval trigger.","Autonomous booking captured.","No advisor time consumed."],
+    turns:[
+      {t:'', spk:'ai',       text:"Marek — your Kodiaq service is due. Oct 2 at 10:00?"},
+      {t:'', spk:'customer', text:"Confirmed."}
+    ]},
+
+  // Beata Woźniak
+  '10:1': {type:'sms', msgCount:2, sentiment:'pos',
+    oneLine:"Mid-lease satisfaction check — 10/10.",
+    aiBullets:["Proactive mid-lease touchpoint.","Score 10/10 — renewal candidate.","Advisor flagged for outreach 4 months before maturity."],
+    turns:[
+      {t:'', spk:'ai',       text:"Beata — quick satisfaction check on your A3. How's everything going?"},
+      {t:'', spk:'customer', text:"10/10. Love it."}
+    ]},
+  '10:2': {type:'call', duration:'1:04', sentiment:'pos',
+    oneLine:"First-year satisfaction call — 10/10.",
+    aiBullets:["Promoter-grade NPS.","No issues reported.","High renewal probability — now materialising (see current touchpoint)."],
+    turns:[
+      {t:'', spk:'ai',       text:"Hi Beata — first-year check-in on your A3 lease."},
+      {t:'', spk:'customer', text:"Everything is great, 10/10."}
+    ]},
+
+  // Jakub Kowal
+  '11:1': {type:'sms', msgCount:2, sentiment:'pos',
+    oneLine:"Winter service reminder → Feb 4 booking captured.",
+    aiBullets:["Reminder + booking in 2 turns.","Battery recommendation surfaced during service but declined (see vehicle record).","Routine, autonomous."],
+    turns:[
+      {t:'', spk:'ai',       text:"Jakub — winter service reminder for your Tiguan. Feb 4 at 09:00 OK?"},
+      {t:'', spk:'customer', text:"Confirmed."}
+    ]},
+
+  // Ewa Nowakowska
+  '12:1': {type:'sms', msgCount:2, sentiment:'pos',
+    oneLine:"Pickup-ready SMS — customer en route within 2 minutes.",
+    aiBullets:["Auto-notification on RO close.","Customer replied within 2 min — positive.","Followed by NPS survey 4h later (current touchpoint)."],
+    turns:[
+      {t:'14:00', spk:'ai',       text:"Your A1 is ready for pickup. See you shortly."},
+      {t:'14:02', spk:'customer', text:"On my way."}
+    ]},
+  '12:2': {type:'sms', msgCount:1, sentiment:'neu',
+    oneLine:"Work-complete auto-notification — no reply captured.",
+    aiBullets:["System notification, one-way.","No reply expected or required.","Led to pickup-ready event 90 min later."],
+    turns:[
+      {t:'12:30', spk:'ai',       text:"Great news Ewa — the annual service on your A1 is complete. You can collect any time after 14:00."}
+    ]}
+};
+
+// ==================== HELPERS ====================
+const $ = (id) => document.getElementById(id);
+
+function chanEmoji(c){ return c==='call'?'📞':c==='sms'?'💬':'✉️'; }
+function chanLabel(c){ return c==='call'?'Call':c==='sms'?'SMS':'Email'; }
+
+// Channel SVG icons (monochrome, white on colored chip)
+const CHAN_SVG = {
+  all:  '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
+  call: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+  sms:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+  email:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><polyline points="22,6.5 12,13.5 2,6.5"/></svg>'
+};
+function chanIcon(ch, size){ return `<span class="ch-badge ${size||''} ${ch}">${CHAN_SVG[ch]||''}</span>`; }
+function sentimentLabel(s){ return s==='pos'?'Positive':s==='neg'?'Negative':'Neutral'; }
+function assigneeAvatar(a){
+  if(!a) return `<span class="avatar unassigned" title="Unassigned">?</span>`;
+  const cls = a===ME ? 'avatar mine' : 'avatar';
+  return `<span class="${cls}" title="${STAFF[a].name} · ${STAFF[a].dept}">${a}</span>`;
+}
+function itemStatus(id){ return state.statusMap[id] || 'open'; }
+
+// ==================== FILTER / SORT ====================
+function applyFilters(){
+  let items = data.filter(d => {
+    const s = itemStatus(d.id);
+    if(state.status !== 'any' && s !== state.status) return false;
+    if(state.channel !== 'all' && d.channel !== state.channel) return false;
+    if(state.dept !== 'all' && d.dept !== state.dept) return false;
+    if(state.urgent && !d.urgent) return false;
+    if(state.mine && d.assignee !== ME) return false;
+    if(state.search){
+      const q = state.search.toLowerCase();
+      const hay = [d.customer, d.phone, d.vehicle.plate, d.reason, d.summary].join(' ').toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  items.sort((a,b) => {
+    if(state.sort === 'oldest') return a.sortKey - b.sortKey;
+    if(state.sort === 'urgency') return (b.urgent?1:0) - (a.urgent?1:0) || b.sortKey - a.sortKey;
+    if(state.sort === 'sentiment'){
+      const w = {neg:0, neu:1, pos:2};
+      return w[a.sentiment] - w[b.sentiment] || b.sortKey - a.sortKey;
+    }
+    return b.sortKey - a.sortKey;
+  });
+  return items;
+}
+
+// ==================== QUEUE RENDER ====================
+function renderQueue(){
+  const items = applyFilters();
+  const root = $('queue');
+  // Channel counts respect the current status filter
+  const chanCounts = {all:0, call:0, sms:0, email:0};
+  data.forEach(d => {
+    if(state.status !== 'any' && itemStatus(d.id) !== state.status) return;
+    chanCounts.all++;
+    chanCounts[d.channel]++;
+  });
+  // Status counts respect the current channel filter (so switching status shows accurate count)
+  const statusCounts = {open:0, resolved:0, ignored:0, any:0};
+  data.forEach(d => {
+    if(state.channel !== 'all' && d.channel !== state.channel) return;
+    statusCounts[itemStatus(d.id)]++;
+    statusCounts.any++;
+  });
+  renderChannelTabs(chanCounts);
+  renderStatusTabs(statusCounts);
+  updateClearAllState();
+
+  const statusLabel = state.status === 'any' ? 'total' : state.status;
+  root.innerHTML = `
+    <div class="queue-hdr">
+      <span>${items.length} ${statusLabel} · sorted ${state.sort}</span>
+      <span>${data.filter(d=>d.assignee===ME && itemStatus(d.id)==='open').length} mine</span>
+    </div>
+    ${items.length === 0 ? `
+      <div class="empty-state">
+        <div class="icon">○</div>
+        <div class="msg">No items match these filters</div>
+        <div class="hint">Try widening the filter set or clearing.</div>
+      </div>
+    ` : items.map(d => renderCard(d)).join('')}
+  `;
+  root.querySelectorAll('.card').forEach(el => {
+    el.addEventListener('click', () => { state.selectedId = parseInt(el.dataset.id,10); state.tab='conversation'; render(); });
+  });
+}
+
+function renderCard(d){
+  const sel = state.selectedId === d.id ? 'selected' : '';
+  const urg = d.urgent ? 'urgent' : '';
+  const status = itemStatus(d.id);
+  return `
+    <div class="card ${urg} ${sel} ${status}" data-id="${d.id}">
+      <div class="c-r1">
+        <span class="chan-line ${d.channel}">${chanIcon(d.channel,'sm')} ${chanLabel(d.channel)}</span>
+        <span class="reason">${d.reason}</span>
+        ${d.urgent ? '<span class="urg">Urgent</span>' : ''}
+        <span class="time">${d.dateLabel}</span>
+      </div>
+      <div class="c-r2">
+        <div style="min-width:0">
+          <div class="name">${d.customer}</div>
+          <div class="phone">${d.phone}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+          ${d.vehicle.plate === '—' ? '<span class="sig good">Prospect · no vehicle</span>' : `<span class="plate">${d.vehicle.plate}</span>`}
+          ${assigneeAvatar(d.assignee)}
+        </div>
+      </div>
+      <div class="c-r3">
+        ${d.vehicle.plate !== '—' ? `<span>${d.vehicle.make} ${d.vehicle.model}</span><span class="dot"></span>` : ''}
+        <span class="dep">${d.dept}</span>
+      </div>
+      <div class="c-sum">
+        <span class="s-dot ${d.sentiment}" title="${sentimentLabel(d.sentiment)}"></span>
+        <span>${d.summary}</span>
+      </div>
+      <div class="c-r4">
+        <div class="signals">${d.signals.slice(0,3).map(s => renderSignal(s)).join('')}</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSignal(s){
+  const risk = ['competitor-mention','review-risk','escalated','frustrated','comeback','quality-risk'];
+  const warn = ['repeat-contact','backorder','time-sensitive','loaner-needed','roadside'];
+  const cls = risk.includes(s) ? 'risk' : warn.includes(s) ? 'warn' : '';
+  return `<span class="sig ${cls}">${s.replace(/-/g,' ')}</span>`;
+}
+
+function renderChannelTabs(counts){
+  $('chanTabs').innerHTML = `
+    <button class="fb-tab ${state.channel==='all'?'active':''}" data-ch="all">${chanIcon('all','sm')} All <span class="count">${counts.all}</span></button>
+    <button class="fb-tab ${state.channel==='call'?'active':''}" data-ch="call">${chanIcon('call','sm')} Calls <span class="count">${counts.call}</span></button>
+    <button class="fb-tab ${state.channel==='sms'?'active':''}" data-ch="sms">${chanIcon('sms','sm')} SMS <span class="count">${counts.sms}</span></button>
+    <button class="fb-tab ${state.channel==='email'?'active':''}" data-ch="email">${chanIcon('email','sm')} Email <span class="count">${counts.email}</span></button>
+  `;
+  $('chanTabs').querySelectorAll('.fb-tab').forEach(el => {
+    el.addEventListener('click', () => { state.channel = el.dataset.ch; render(); });
+  });
+}
+
+function renderStatusTabs(counts){
+  $('statusTabs').innerHTML = `
+    <button class="fb-tab st-open ${state.status==='open'?'active':''}" data-st="open">Open <span class="count">${counts.open}</span></button>
+    <button class="fb-tab st-resolved ${state.status==='resolved'?'active':''}" data-st="resolved">✓ Resolved <span class="count">${counts.resolved}</span></button>
+    <button class="fb-tab st-ignored ${state.status==='ignored'?'active':''}" data-st="ignored">⊘ Ignored <span class="count">${counts.ignored}</span></button>
+    <button class="fb-tab st-any ${state.status==='any'?'active':''}" data-st="any">All <span class="count">${counts.any}</span></button>
+  `;
+  $('statusTabs').querySelectorAll('.fb-tab').forEach(el => {
+    el.addEventListener('click', () => { state.status = el.dataset.st; render(); });
+  });
+}
+
+function updateClearAllState(){
+  const def = state.channel==='all' && state.dept==='all' && !state.urgent && !state.mine && state.status==='open' && state.sort==='newest' && !state.search;
+  $('clearAll').disabled = def;
+}
+
+function clearAllFilters(){
+  state.channel='all'; state.dept='all'; state.urgent=false; state.mine=false;
+  state.status='open'; state.sort='newest'; state.search='';
+  $('deptSel').value='all'; $('sortSel').value='newest'; $('searchIn').value='';
+  $('urgentBtn').classList.remove('active');
+  $('mineBtn').classList.remove('active');
+  $('searchWrap').classList.remove('has-value');
+  render();
+}
+
+// ==================== DETAIL RENDER ====================
+function renderDetail(){
+  const root = $('detail');
+  if(!state.selectedId){
+    root.innerHTML = `<div class="detail-empty">
+      <div style="font-size:36px">✓</div>
+      <div>Select a queue item to view the full context</div>
+      <div style="font-size:11px">Transcript, customer history, vehicle record and one-click reply / callback.</div>
+    </div>`;
+    return;
+  }
+  const d = data.find(x => x.id === state.selectedId);
+  if(!d){ root.innerHTML = ''; return; }
+  const status = itemStatus(d.id);
+
+  root.innerHTML = `
+    <div class="detail-inner">
+      ${status==='resolved' ? `<div class="resolved-banner">✓ Resolved · removed from the open queue. You can still view and reopen.</div>` : ''}
+      ${status==='ignored' ? `<div class="ignored-banner">⊘ Ignored · hidden from the open queue.</div>` : ''}
+
+      ${renderHeader(d)}
+      ${renderAISummary(d)}
+      ${renderTabs(d)}
+      ${renderTabContent(d)}
+    </div>
+  `;
+
+  root.querySelector('.d-close').addEventListener('click', closeDetail);
+  root.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { state.tab = t.dataset.tab; state.expandedHist = null; renderDetail(); }));
+  root.querySelectorAll('.hist-row').forEach(row => {
+    row.addEventListener('click', () => {
+      const k = row.dataset.hkey;
+      const [, idx] = k.split(':');
+      const h = d.history[parseInt(idx,10)];
+      if(h.current){ state.tab='conversation'; state.expandedHist=null; renderDetail(); return; }
+      state.expandedHist = state.expandedHist === k ? null : k;
+      renderDetail();
+    });
+  });
+  root.querySelectorAll('[data-act="hist-close"]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.expandedHist = null;
+    renderDetail();
+  }));
+  root.querySelectorAll('[data-act="hist-callback"]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    showCallModal(d);
+  }));
+  root.querySelectorAll('[data-act="hist-reply"]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.tab = 'conversation';
+    state.expandedHist = null;
+    renderDetail();
+    setTimeout(() => document.getElementById('replyBox')?.focus(), 30);
+  }));
+  const cb = root.querySelector('[data-act="callback"]');
+  if(cb) cb.addEventListener('click', () => showCallModal(d));
+  const rs = root.querySelector('[data-act="resolve"]');
+  if(rs) rs.addEventListener('click', () => { state.statusMap[d.id] = 'resolved'; render(); });
+  const ig = root.querySelector('[data-act="ignore"]');
+  if(ig) ig.addEventListener('click', () => { state.statusMap[d.id] = 'ignored'; render(); });
+  const ro = root.querySelector('[data-act="reopen"]');
+  if(ro) ro.addEventListener('click', () => { delete state.statusMap[d.id]; render(); });
+  const ra = root.querySelector('[data-act="reassign"]');
+  if(ra) ra.addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.closest('.dropdown').classList.toggle('open'); });
+  root.querySelectorAll('.dd-item[data-staff]').forEach(it => it.addEventListener('click', (e) => {
+    d.assignee = e.currentTarget.dataset.staff || null;
+    e.currentTarget.closest('.dropdown').classList.remove('open');
+    render();
+  }));
+  const send = root.querySelector('[data-act="send"]');
+  if(send) send.addEventListener('click', () => sendReply(d));
+  const suggest = root.querySelector('[data-act="suggest"]');
+  if(suggest) suggest.addEventListener('click', () => {
+    const ta = root.querySelector('#replyBox');
+    ta.value = suggestReply(d);
+    ta.focus();
+  });
+}
+
+function renderHeader(d){
+  const status = itemStatus(d.id);
+  const canReplyInline = d.channel==='sms'||d.channel==='email';
+  return `
+    <div class="d-header">
+      <div class="d-top">
+        <span class="avatar lg" style="background:${d.sentiment==='neg'?'var(--coral)':d.sentiment==='pos'?'var(--emerald)':'var(--indigo)'}">${d.customer.split(' ').map(s=>s[0]).join('').slice(0,2)}</span>
+        <div class="d-namebox">
+          <div class="d-name">
+            ${d.customer}
+            ${d.urgent ? '<span class="urg">Urgent</span>' : ''}
+            <span class="sig ${d.sentiment==='neg'?'risk':d.sentiment==='pos'?'good':''}">${sentimentLabel(d.sentiment)} sentiment</span>
+          </div>
+          <div class="d-sub">
+            <span class="chan-line ${d.channel}">${chanIcon(d.channel,'sm')} ${chanLabel(d.channel)} · <span style="color:var(--body);font-weight:500">${d.reason}</span></span>
+            <span>📞 ${d.phone}</span>
+            ${d.vehicle.plate !== '—' ? `<span class="plate">${d.vehicle.plate}</span> <span>${d.vehicle.make} ${d.vehicle.model} · ${d.vehicle.year}</span>` : '<span class="sig good">New prospect</span>'}
+            <span>Dept: <strong>${d.dept}</strong></span>
+            <span>Assignee: ${d.assignee ? STAFF[d.assignee].name : '—'}</span>
+            <span>${d.dateLabel}</span>
+          </div>
+        </div>
+        <button class="d-close" title="Close (Esc)">✕ Close</button>
+      </div>
+      <div class="actions">
+        ${d.channel==='call' ? '<button class="btn primary" data-act="callback">📞 Call back (VoIP)</button>' : ''}
+        ${canReplyInline ? `<button class="btn primary" onclick="document.getElementById('replyBox')?.focus()">${d.channel==='sms'?'💬 Reply SMS':'✉️ Reply email'}</button>` : ''}
+        ${status === 'open' ? '<button class="btn success" data-act="resolve">✓ Resolve</button><button class="btn muted" data-act="ignore">⊘ Ignore</button>' : '<button class="btn" data-act="reopen">↻ Reopen</button>'}
+        <div class="dropdown">
+          <button class="btn muted" data-act="reassign">↻ Reassign ▾</button>
+          <div class="dropdown-menu">
+            <div class="dd-hdr">Reassign to</div>
+            <div class="dd-item" data-staff="">— Unassign —</div>
+            ${Object.entries(STAFF).map(([k,v]) => `<div class="dd-item" data-staff="${k}"><span class="avatar ${k===ME?'mine':''}">${k}</span>${v.name} · ${v.dept}</div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderAISummary(d){
+  return `
+    <div class="ai-sum">
+      <div class="ai-label">✨ AI summary · extracted from ${chanLabel(d.channel).toLowerCase()}</div>
+      <div class="ai-bullets"><ul>${d.aiBullets.map(b => `<li>${b}</li>`).join('')}</ul></div>
+      <div class="ai-sigs">${d.signals.map(s => renderSignal(s)).join('')}</div>
+    </div>
+  `;
+}
+
+function renderTabs(d){
+  return `
+    <div class="tabs">
+      <button class="tab ${state.tab==='conversation'?'active':''}" data-tab="conversation">Conversation</button>
+      <button class="tab ${state.tab==='history'?'active':''}" data-tab="history">History <span class="count">${d.history.length}</span></button>
+      <button class="tab ${state.tab==='vehicle'?'active':''}" data-tab="vehicle">Vehicle & service</button>
+    </div>
+  `;
+}
+
+function renderTabContent(d){
+  if(state.tab === 'conversation') return renderConversation(d);
+  if(state.tab === 'history') return renderHistory(d);
+  if(state.tab === 'vehicle') return renderVehicle(d);
+}
+
+function renderConversation(d){
+  if(d.channel === 'call'){
+    return `
+      <div class="panel">
+        <h3>Call transcript <span class="meta">${d.dateLabel} · duration ${Math.max(1,d.transcript.length)*10}s</span></h3>
+        <div class="player">
+          <button class="play-btn" onclick="togglePlay(this)">▶</button>
+          <div class="progress"><div class="progress-fill" id="progFill"></div></div>
+          <span id="progTime">0:00 / 0:${(d.transcript.length*10).toString().padStart(2,'0')}</span>
+        </div>
+        ${d.transcript.map(t => `
+          <div class="turn">
+            <div class="t-time">${t.t}</div>
+            <div class="t-spk ${t.spk}">${t.spk==='customer'?'Customer':t.spk==='ai'?'AI Agent':'Human'}</div>
+            <div class="t-text ${t.hi?'hi':''}">${t.text.replace(/\\n/g,'<br>')}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+  if(d.channel === 'sms'){
+    return `
+      <div class="panel">
+        <h3>SMS thread <span class="meta">${d.dateLabel}</span></h3>
+        <div class="thread">
+          ${d.transcript.map(t => `
+            <div class="bubble ${t.spk}">
+              ${t.text}
+              <div class="b-meta">${t.spk==='customer'?'Customer':t.spk==='ai'?'AI':'Agent'} · ${t.t}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="composer">
+          <textarea id="replyBox" placeholder="Type SMS reply to ${d.phone}..."></textarea>
+          <div class="composer-row">
+            <button class="ai-suggest" data-act="suggest">✨ AI suggest reply</button>
+            <div style="display:flex;gap:6px">
+              <button class="btn muted" onclick="document.getElementById('replyBox').value=''">Clear</button>
+              <button class="btn primary" data-act="send">Send SMS</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  // email
+  return `
+    <div class="panel">
+      <h3>Email thread <span class="meta">${d.dateLabel}</span></h3>
+      ${d.transcript.map(t => {
+        const [subj, ...bodyParts] = t.text.split('\\n\\n');
+        const body = bodyParts.join('\\n\\n').replace(/\\n/g,'<br>');
+        return `
+          <div class="email-msg">
+            <div class="email-head">
+              <div><span class="from">${t.spk==='customer'?d.customer:'AI · Dealership'}</span><span style="color:var(--mute)"> · ${t.t}</span></div>
+              <div style="color:var(--mute)">${subj.replace(/^Subject:\s*/,'')}</div>
+            </div>
+            <div class="email-body">${body}</div>
+          </div>
+        `;
+      }).join('')}
+      <div class="composer">
+        <textarea id="replyBox" placeholder="Type email reply to ${d.customer}..." style="min-height:110px"></textarea>
+        <div class="composer-row">
+          <button class="ai-suggest" data-act="suggest">✨ AI suggest reply</button>
+          <div style="display:flex;gap:6px">
+            <button class="btn muted" onclick="document.getElementById('replyBox').value=''">Discard</button>
+            <button class="btn primary" data-act="send">Send email</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderHistory(d){
+  return `
+    <div class="panel">
+      <h3>Customer interaction history <span class="meta">${d.history.length} touchpoints across all channels · click any row to expand</span></h3>
+      ${d.history.map((h, i) => renderHistRow(d, h, i)).join('')}
+    </div>
+  `;
+}
+
+function renderHistRow(d, h, i){
+  const key = `${d.id}:${i}`;
+  const isExpanded = state.expandedHist === key;
+  const outBadge = h.outcome==='resolved' ? '<span class="out">Resolved</span>'
+                 : h.outcome==='unresolved' ? '<span class="out unresolved">Unresolved</span>'
+                 : h.outcome==='missed' ? '<span class="out missed">Missed</span>'
+                 : '<span class="out missed">Pending</span>';
+  const rowCls = `hist-row ${h.current?'current':''} ${isExpanded?'expanded':''}`;
+  const row = `
+    <div class="${rowCls}" data-hkey="${key}">
+      <span class="hist-chev">▸</span>
+      ${chanIcon(h.channel,'sm')}
+      <span class="hist-date">${h.date}</span>
+      <div>
+        <div class="h-title">${h.title}</div>
+        <div class="h-snip">${h.snip}</div>
+        ${h.current?'<div class="h-curr">↑ you are viewing this interaction in the Conversation tab</div>':''}
+      </div>
+      <div class="hist-outcome">${outBadge}</div>
+    </div>
+  `;
+  if(!isExpanded || h.current) return row;
+  return row + renderHistExpand(d, h, i);
+}
+
+function renderHistExpand(d, h, i){
+  const det = HISTORY_DETAIL[`${d.id}:${i}`];
+  if(!det){
+    return `<div class="hist-expand">
+      ${renderHistExpandHead(h, {sentiment:'neu'}, '')}
+      <div class="hist-empty-detail">No transcript captured for this touchpoint — DMS record only.</div>
+    </div>`;
+  }
+
+  let metaStr = '';
+  if(det.type === 'call' && det.duration) metaStr = `duration ${det.duration}`;
+  else if((det.type === 'sms' || det.type === 'email') && det.msgCount) metaStr = `${det.msgCount} message${det.msgCount===1?'':'s'}`;
+
+  const head = renderHistExpandHead(h, det, metaStr);
+  const oneLine = det.oneLine ? `<div class="he-oneline">${det.oneLine}</div>` : '';
+  const player = det.type === 'call' ? `
+    <div class="he-player">
+      <button class="play-btn" onclick="togglePlay(this)">▶</button>
+      <div class="progress"><div class="progress-fill" style="width:0%"></div></div>
+      <span class="he-dur">0:00 / ${det.duration||'—:—'}</span>
+    </div>` : '';
+
+  const ai = det.aiBullets && det.aiBullets.length ? `
+    <div class="he-ai">
+      <div class="he-section-label" style="color:var(--indigo);margin-bottom:5px">✨ AI summary of this ${chanLabel(det.type).toLowerCase()}</div>
+      <ul>${det.aiBullets.map(b => `<li>${b}</li>`).join('')}</ul>
+    </div>` : '';
+
+  let body = '';
+  if(det.type === 'note'){
+    body = `<div style="font-size:12px;color:var(--body)">${det.noteText || det.oneLine || ''}</div>`;
+  } else if(det.type === 'email'){
+    body = `
+      <div class="he-section-label">Message</div>
+      ${det.subject ? `<div style="font-size:11px;color:var(--mute);margin-bottom:4px">Subject: ${det.subject}</div>` : ''}
+      <div class="email-body">${(det.body||'').replace(/\n/g,'<br>')}</div>`;
+  } else if(det.type === 'call'){
+    body = `
+      <div class="he-section-label">Transcript</div>
+      ${det.turns.map(t => `
+        <div class="turn">
+          <div class="t-time">${t.t||''}</div>
+          <div class="t-spk ${t.spk}">${t.spk==='customer'?'Customer':t.spk==='ai'?'AI':'Human'}</div>
+          <div class="t-text">${t.text}</div>
+        </div>`).join('')}`;
+  } else {
+    body = `
+      <div class="he-section-label">Thread</div>
+      <div class="thread">${det.turns.map(t => `
+        <div class="bubble ${t.spk}">${t.text}<div class="b-meta">${t.spk==='customer'?'Customer':t.spk==='ai'?'AI':'Agent'}${t.t?' · '+t.t:''}</div></div>
+      `).join('')}</div>`;
+  }
+
+  const actions = det.type === 'note' ? '' : `
+    <div class="he-actions">
+      ${d.phone && d.vehicle.plate !== '—' ? `<button class="btn primary" data-act="hist-callback">📞 Call customer back</button>` : ''}
+      ${det.type !== 'call' ? `<button class="btn muted" data-act="hist-reply">${det.type==='sms'?'💬 New SMS':'✉️ New email'}</button>` : ''}
+    </div>`;
+
+  return `<div class="hist-expand">${head}${oneLine}${player}${ai}<div class="he-transcript">${body}</div>${actions}</div>`;
+}
+
+function renderHistExpandHead(h, det, metaStr){
+  const sentimentChip = det.sentiment ? `<span class="sig ${det.sentiment==='neg'?'risk':det.sentiment==='pos'?'good':''}">${sentimentLabel(det.sentiment)}</span>` : '';
+  return `
+    <div class="he-head">
+      <span class="chan-line ${h.channel}">${chanIcon(h.channel,'sm')} ${chanLabel(h.channel)}</span>
+      <span class="he-meta">${h.date}</span>
+      ${metaStr ? `<span class="he-meta">· ${metaStr}</span>` : ''}
+      ${sentimentChip}
+      ${h.outcome==='resolved' ? '<span class="sig good">Resolved</span>' : h.outcome==='unresolved' ? '<span class="sig risk">Unresolved</span>' : h.outcome==='missed' ? '<span class="sig warn">Missed</span>' : ''}
+      <button class="close-inline" data-act="hist-close">Collapse ▴</button>
+    </div>`;
+}
+
+function renderVehicle(d){
+  if(d.vehicle.plate === '—'){
+    return `
+      <div class="panel">
+        <h3>No vehicle yet — prospect</h3>
+        <p style="color:var(--body);font-size:12.5px">This customer has not purchased from us. Once a vehicle is delivered, maintenance history will populate here automatically.</p>
+      </div>
+    `;
+  }
+  const w = d.vehicle.warranty;
+  const wLabel = w==='active'?'Factory warranty active':w==='expired'?'Factory warranty expired':w==='ext'?'Extended warranty':'None';
+  return `
+    <div class="panel">
+      <h3>Vehicle record <span class="meta">Owner since ${d.vehicle.ownerSince}</span></h3>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap">
+        <div>
+          <div style="font-size:18px;font-weight:700">${d.vehicle.make} ${d.vehicle.model} <span style="color:var(--mute);font-weight:400">${d.vehicle.year}</span></div>
+          <div style="margin-top:6px;display:flex;gap:8px;align-items:center">
+            <span class="plate" style="font-size:13px">${d.vehicle.plate}</span>
+            <span class="veh-warranty ${w}">${wLabel}</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn muted">📋 Open in DMS</button>
+          <button class="btn muted">📅 Book service</button>
+        </div>
+      </div>
+      <div class="veh-grid">
+        <div class="veh-field"><div class="lbl">Owner</div><div class="val">${d.customer}</div></div>
+        <div class="veh-field"><div class="lbl">Phone</div><div class="val">${d.phone}</div></div>
+        <div class="veh-field"><div class="lbl">VIN</div><div class="val" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px">${d.vehicle.vin}</div></div>
+        <div class="veh-field"><div class="lbl">Mileage</div><div class="val">${d.vehicle.mileage}</div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Service & maintenance timeline <span class="meta">${d.serviceHistory.length} records</span></h3>
+      <div class="timeline">
+        ${d.serviceHistory.map(s => `
+          <div class="tl-item ${s.tagType==='good'&&s.tag.startsWith('Warranty')?'warranty':''} ${s.tag==='Declined'?'decline':''} ${s.current?'current':''}">
+            <div class="tl-head">
+              <span class="tl-date">${s.date}</span>
+              <span class="tl-title">${s.title}</span>
+              ${s.tag ? `<span class="tl-tag ${s.tagType||''}">${s.tag}</span>` : ''}
+            </div>
+            <div class="tl-meta">${s.meta}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ==================== ACTIONS ====================
+function closeDetail(){ state.selectedId = null; renderDetail(); renderQueue(); }
+
+function showCallModal(d){
+  const root = $('modalRoot');
+  root.innerHTML = `
+    <div class="modal-overlay" id="modalOverlay">
+      <div class="modal">
+        <div class="ringing">📞</div>
+        <h3>Calling ${d.customer}</h3>
+        <p>VoIP dialing ${d.phone}<br><span style="color:var(--mute);font-size:11px">Routing through dealership trunk · call will be logged to ${d.customer}'s record.</span></p>
+        <div class="modal-actions">
+          <button class="btn" onclick="document.getElementById('modalRoot').innerHTML=''">Cancel</button>
+          <button class="btn primary" onclick="document.getElementById('modalRoot').innerHTML=''">End call (mock)</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function suggestReply(d){
+  const drafts = {
+    1: "Hi Anna — this is Piotr, your service advisor. I am very sorry about the delay. I'm calling you right now to book a diagnostic for the transmission jerk; I can offer a courtesy car while we inspect. —P",
+    2: "Confirmed: Sat 25 Apr 09:30 for oil service + free brake inspection. We'll text you the evening before. Thanks, Piotr",
+    3: "Dear Jan,\\n\\nThank you for your interest. Please find attached an A6 Avant 50 TDI quote in Sport trim with Tech + Comfort packages on a 3-year / 25k-km operating lease at 4 790 PLN/mo all-in. Happy to arrange a test drive this week — Tue 14:00 or Thu 11:00?\\n\\nBest,\\nK. Wójcik",
+    5: "Hi Tomasz — on track for 15:30. We'll text the moment it's ready so your 17:00 pickup stays smooth. —JL",
+    6: "Dear Aleksandra,\\n\\nThank you for sending the photo. A coolant leak on a 2023 Q5 is fully covered under warranty. Can we book you in Tuesday 09:00? A loaner will be ready.\\n\\nRegards,\\nR. Jankowski",
+    8: "Dear Halina,\\n\\nThe right side mirror assembly for a 2018 Passat B8 is on 3-day backorder. Total incl. paint-match: PLN 1 240. Shall I order it and book fitting for 24 Apr morning?\\n\\nRegards,\\nK. Sikora",
+    9: "Booked! 8 May 10:00 for 75k service + brake-fluid flush. Total estimate PLN 2 160 incl. parts. See you then. —PN",
+    12:"Thank you Ewa! Here is your Google review link: [link]. We've flagged the checkout wait internally and will address it. Really appreciate your support. —JL"
+  };
+  return drafts[d.id] || "Thank you for getting in touch. A member of the team will be right with you.";
+}
+
+function sendReply(d){
+  const ta = document.getElementById('replyBox');
+  if(!ta || !ta.value.trim()) return;
+  const now = new Date();
+  const t = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+  d.transcript.push({t, spk:'agent', text: ta.value.trim()});
+  d.history.unshift({date: today+' '+t, channel: d.channel, title: (d.channel==='sms'?'SMS':'Email')+' — agent reply sent', snip: ta.value.trim().slice(0,70)+'…', outcome:'resolved', current:false});
+  state.statusMap[d.id] = 'resolved';
+  render();
+}
+
+// Mock call progress — operates on the player adjacent to the clicked button
+function togglePlay(btn){
+  btn.textContent = btn.textContent==='▶' ? '⏸' : '▶';
+  const fill = btn.parentElement.querySelector('.progress-fill');
+  if(!fill) return;
+  const cur = parseInt(fill.style.width||'0',10);
+  if(btn.textContent === '⏸'){
+    let p = cur;
+    btn._iv = setInterval(() => {
+      p = Math.min(100, p+4);
+      fill.style.width = p+'%';
+      if(p>=100){ clearInterval(btn._iv); btn.textContent='▶'; }
+    }, 200);
+  } else {
+    clearInterval(btn._iv);
+  }
+}
+
+// ==================== EVENT HANDLERS ====================
+$('deptSel').addEventListener('change', e => { state.dept = e.target.value; render(); });
+$('sortSel').addEventListener('change', e => { state.sort = e.target.value; render(); });
+$('searchIn').addEventListener('input', e => {
+  state.search = e.target.value;
+  $('searchWrap').classList.toggle('has-value', !!e.target.value);
+  renderQueue();
+});
+$('searchClear').addEventListener('click', () => {
+  $('searchIn').value=''; state.search='';
+  $('searchWrap').classList.remove('has-value');
+  renderQueue();
+});
+$('urgentBtn').addEventListener('click', e => {
+  state.urgent = !state.urgent;
+  e.currentTarget.classList.toggle('active', state.urgent);
+  render();
+});
+$('mineBtn').addEventListener('click', e => {
+  state.mine = !state.mine;
+  e.currentTarget.classList.toggle('active', state.mine);
+  render();
+});
+$('clearAll').addEventListener('click', clearAllFilters);
+
+document.addEventListener('keydown', (e) => {
+  if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)) return;
+  if(e.key === 'Escape'){ closeDetail(); return; }
+  const isDown = e.key === 'ArrowDown' || e.key === 'j';
+  const isUp   = e.key === 'ArrowUp'   || e.key === 'k';
+  if(isDown || isUp){
+    e.preventDefault();
+    const items = applyFilters();
+    if(!items.length) return;
+    const idx = items.findIndex(x => x.id === state.selectedId);
+    let next;
+    if(idx === -1) next = 0;
+    else next = isDown ? Math.min(items.length-1, idx+1) : Math.max(0, idx-1);
+    state.selectedId = items[next].id;
+    state.tab = 'conversation';
+    render();
+    // Scroll selected card into view
+    const card = document.querySelector(`.card[data-id="${state.selectedId}"]`);
+    if(card) card.scrollIntoView({block:'nearest'});
+  }
+  if((e.key === 'r' || e.key === 'R') && state.selectedId){ state.statusMap[state.selectedId] = 'resolved'; render(); }
+  if((e.key === 'i' || e.key === 'I') && state.selectedId){ state.statusMap[state.selectedId] = 'ignored'; render(); }
+  if((e.key === 'u' || e.key === 'U') && state.selectedId){ delete state.statusMap[state.selectedId]; render(); }
+});
+
+document.addEventListener('click', (e) => {
+  if(!e.target.closest('.dropdown')) document.querySelectorAll('.dropdown.open').forEach(d => d.classList.remove('open'));
+});
+
+// ==================== INIT ====================
+function render(){ renderQueue(); renderDetail(); }
+render();
+</script>
+</body>
+</html>

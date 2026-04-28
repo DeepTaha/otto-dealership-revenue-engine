@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>Customer Queue — alternate drill-down layout (S7 alt)</title>
+<style>
+  :root{--slate:#f4f6fa;--ink:#0f172a;--body:#475569;--mute:#94a3b8;--border:#e2e8f0;--soft:#f1f5f9;--softer:#f8fafc;--indigo:#6366f1;--indigo-soft:#eef2ff;--emerald:#10b981;--emerald-soft:#d1fae5;--coral:#ef4444;--coral-soft:#fee2e2;--amber-soft:#fef3c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro","Segoe UI",sans-serif;background:var(--slate);color:var(--ink)}
+  .topbar{background:#fff;border-bottom:1px solid var(--border);padding:12px 22px;display:flex;gap:14px;align-items:center}
+  .brand{font-weight:700;font-size:15px}
+  .brand .sub{color:var(--mute);font-weight:500;font-size:12px;margin-left:8px}
+  .pill{padding:4px 10px;border-radius:999px;background:var(--soft);font-size:11.5px;color:var(--body);border:0}
+  .pill.on{background:var(--ink);color:#fff}
+  .main{max-width:1200px;margin:0 auto;padding:18px 22px}
+
+  /* QUEUE */
+  .qhdr{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;padding:0 4px}
+  .qhdr h2{font-size:14px;font-weight:600}
+  .qhdr .n{font-size:11.5px;color:var(--mute)}
+  .list{background:#fff;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .row{display:grid;grid-template-columns:60px 1fr 140px 180px 110px 80px;gap:14px;padding:14px 18px;border-bottom:1px solid var(--border);cursor:pointer;align-items:center;transition:background .08s}
+  .row:last-child{border-bottom:0}
+  .row:hover{background:var(--softer)}
+  .row.urgent{border-left:3px solid var(--coral);padding-left:15px}
+  .chan{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;background:var(--soft);color:var(--body);font-size:10.5px;font-weight:600;width:fit-content}
+  .who{min-width:0}
+  .nm{font-weight:600;font-size:13.5px}
+  .reason{color:var(--body);font-size:11.5px;margin-top:2px}
+  .plate{font-family:ui-monospace,Menlo,monospace;background:#1e293b;color:#fff;font-size:10.5px;padding:2px 7px;border-radius:4px;letter-spacing:.5px;font-weight:600;white-space:nowrap}
+  .car{color:var(--body);font-size:11.5px;margin-top:3px}
+  .sum{color:var(--body);font-size:11.5px;display:flex;gap:6px;align-items:flex-start;line-height:1.38}
+  .sdot{width:7px;height:7px;border-radius:50%;margin-top:4px;flex-shrink:0}
+  .sdot.pos{background:var(--emerald)}.sdot.neu{background:var(--mute)}.sdot.neg{background:var(--coral)}
+  .meta{text-align:right;font-size:11px;color:var(--mute)}
+  .meta .urg{display:inline-block;background:var(--coral-soft);color:var(--coral);font-weight:700;font-size:9.5px;padding:1px 6px;border-radius:4px;margin-bottom:3px}
+  .av{width:26px;height:26px;border-radius:50%;background:var(--indigo);color:#fff;font-size:10px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+  .av.un{background:#fff;color:var(--mute);border:1.5px dashed var(--border)}
+  .chev{color:var(--mute);font-size:16px;text-align:right}
+
+  /* DETAIL (drill-down replaces the queue in place) */
+  .back{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--border);padding:6px 12px;border-radius:8px;font-size:12.5px;color:var(--ink);cursor:pointer;margin-bottom:14px}
+  .back:hover{background:var(--soft)}
+  .back .arrow{color:var(--indigo);font-weight:700}
+  .dhdr{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 22px;margin-bottom:14px}
+  .dhdr .top{display:flex;gap:14px;align-items:center}
+  .dhdr h1{font-size:18px;font-weight:700}
+  .dhdr .sub{color:var(--body);font-size:12.5px;display:flex;flex-wrap:wrap;gap:14px;margin-top:6px;align-items:center}
+  .lg{width:42px;height:42px;font-size:13px}
+  .acts{display:flex;gap:7px;margin-top:14px}
+  .btn{padding:7px 13px;border-radius:8px;border:1px solid var(--border);background:#fff;font-size:12.5px;cursor:pointer}
+  .btn.primary{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+  .btn.success{background:var(--emerald);color:#fff;border-color:var(--emerald)}
+
+  .ai{background:var(--indigo-soft);border-left:3px solid var(--indigo);border-radius:10px;padding:13px 16px;margin-bottom:14px}
+  .ai-lbl{font-size:10px;color:var(--indigo);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+  .ai ul{margin:0;padding-left:18px;font-size:12.5px}
+  .ai li{margin-bottom:2px}
+
+  .panel{background:#fff;border:1px solid var(--border);border-radius:10px;padding:15px 18px;margin-bottom:14px}
+  .panel h3{font-size:12.5px;font-weight:600;margin-bottom:10px;display:flex;justify-content:space-between}
+  .panel h3 .ln{font-weight:400;color:var(--mute);font-size:11px}
+  .turn{display:grid;grid-template-columns:60px 80px 1fr;gap:10px;padding:6px 0;border-top:1px solid var(--soft);font-size:12.5px}
+  .turn:first-of-type{border-top:0}
+  .turn .t{color:var(--mute);font-size:11px;font-family:ui-monospace,Menlo,monospace}
+  .turn .s{font-weight:600;font-size:11px}
+  .turn .s.c{color:var(--ink)}.turn .s.a{color:var(--indigo)}
+  .sig{font-size:10.5px;padding:2px 7px;border-radius:4px;background:var(--soft);color:var(--body)}
+  .sig.risk{background:var(--coral-soft);color:#991b1b}
+  .sig.good{background:var(--emerald-soft);color:#065f46}
+  .urg-chip{background:var(--coral-soft);color:var(--coral);font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;text-transform:uppercase;letter-spacing:.3px}
+
+  .note{background:var(--indigo-soft);border-radius:8px;padding:8px 12px;font-size:11.5px;color:var(--body);margin-bottom:12px}
+  .note b{color:var(--indigo)}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">Customer Queue <span class="sub">· alt layout (drill-down)</span></div>
+  <button class="pill on" style="margin-left:auto">All · 4</button>
+  <button class="pill">📞 Calls · 2</button>
+  <button class="pill">💬 SMS · 1</button>
+  <button class="pill">✉️ Email · 1</button>
+</div>
+<div class="main" id="main"></div>
+
+<script>
+const data = [
+  {id:1, ch:'call', urgent:true, name:'Anna Kowalska', phone:'+48 502 334 110', plate:'WA 5829K', car:'Audi A4 · 2021', dept:'Service', reason:'Complaint — no callback', sentiment:'neg', assignee:'PN', time:'Today · 14:20',
+    summary:"3rd attempted contact about transmission jerk. Threatened public review + competitor move.",
+    aiBullets:["Customer on 3rd call about same issue.","Mentioned competitor as alternative.","Recommended: callback within 30 min + courtesy car."],
+    turns:[{t:'14:20', s:'c', spk:'Customer', text:"This is the third time I'm calling."},{t:'14:20', s:'a', spk:'AI', text:"I'm sorry Anna. Piotr will call within 10 minutes."},{t:'14:20', s:'c', spk:'Customer', text:"If I don't hear back today I'm leaving a review."}]},
+  {id:2, ch:'sms', urgent:false, name:'Piotr Wiśniewski', phone:'+48 606 221 905', plate:'WB 2241T', car:'Škoda Octavia · 2022', dept:'Service', reason:'Booking — oil change', sentiment:'pos', assignee:null, time:'Today · 11:48',
+    summary:"Wants oil change Sat. Mentioned brake noise — upsell opportunity.",
+    aiBullets:["Requested Sat oil change, flexible time.","Mentioned brake noise at low speed.","Recommended: confirm 09:30 + add free brake inspection."],
+    turns:[{t:'11:48', s:'c', spk:'Customer', text:"Hey, can I get an oil change next Saturday?"},{t:'11:48', s:'a', spk:'AI', text:"Sat 09:30 or 14:00 works. Anything else running well?"},{t:'11:50', s:'c', spk:'Customer', text:"09:30 is fine. Slight brake noise at low speed."}]},
+  {id:3, ch:'email', urgent:false, name:'Jan Kowalczyk', phone:'+48 501 448 920', plate:'—', car:'Prospect', dept:'Sales', reason:'A6 Avant quote', sentiment:'neu', assignee:'KW', time:'Today · 10:12',
+    summary:"Wants A6 Avant config + leasing quote. Mentioned BMW 530d as alternative.",
+    aiBullets:["Formal quote request, A6 50 TDI.","Budget ceiling ~4,800 PLN/mo.","BMW mentioned — competitive offer needed."],
+    turns:[{t:'10:12', s:'c', spk:'Customer', text:"I'd like a concrete quote on the A6 Avant 50 TDI in Sport trim. 3-year lease, 25 000 km/year. Comparing to BMW 530d xDrive. Budget ceiling ~4 800 PLN/mo."}]},
+  {id:4, ch:'call', urgent:true, name:'Maria Dąbrowska', phone:'+48 514 772 301', plate:'WX 9102P', car:'VW Golf 8 · 2019', dept:'Service', reason:'Complaint — brake comeback', sentiment:'neg', assignee:'MZ', time:'Today · 13:05',
+    summary:"Brake work 2 weeks ago — noise returned. Demanding appointment today.",
+    aiBullets:["Same symptom as RO #28011 (2 weeks ago).","Wants service today, not flexible.","Recommended: emergency re-inspection, no charge."],
+    turns:[{t:'13:05', s:'c', spk:'Customer', text:"Two weeks ago you did the brakes and the noise is back."},{t:'13:05', s:'a', spk:'AI', text:"I'm sorry Maria. Logging as comeback — no-charge re-inspection. M. Zając will call in 15 minutes."}]}
+];
+
+const STAFF = {PN:'P. Nowak',KW:'K. Wójcik',MZ:'M. Zając'};
+const CHAN = {call:'📞 Call', sms:'💬 SMS', email:'✉️ Email'};
+let view = 'queue', selected = null;
+
+function render(){
+  document.getElementById('main').innerHTML = view === 'queue' ? renderQueue() : renderDetail(data.find(d=>d.id===selected));
+  document.querySelectorAll('.row').forEach(r => r.onclick = () => { selected = parseInt(r.dataset.id,10); view='detail'; render(); window.scrollTo(0,0); });
+  const b = document.querySelector('.back'); if(b) b.onclick = () => { view='queue'; render(); };
+}
+
+function renderQueue(){
+  return `
+    <div class="qhdr"><h2>Open · 4 items</h2><span class="n">Click any row to open details</span></div>
+    <div class="note"><b>Drill-down alt:</b> clicking a row replaces the queue with a full-width detail view. Return via ← Back.</div>
+    <div class="list">
+      ${data.map(d => `
+        <div class="row ${d.urgent?'urgent':''}" data-id="${d.id}">
+          <div><span class="chan">${CHAN[d.ch]}</span></div>
+          <div class="who">
+            <div class="nm">${d.name}</div>
+            <div class="reason">${d.reason}</div>
+            <div class="sum"><span class="sdot ${d.sentiment}"></span><span>${d.summary}</span></div>
+          </div>
+          <div>
+            ${d.plate!=='—'?`<span class="plate">${d.plate}</span>`:`<span class="sig good">Prospect</span>`}
+            <div class="car">${d.car}</div>
+          </div>
+          <div style="font-size:11.5px;color:var(--body)">
+            <div>📞 ${d.phone}</div>
+            <div style="margin-top:3px">${d.dept}</div>
+          </div>
+          <div class="meta">
+            ${d.urgent?'<div class="urg">Urgent</div>':''}
+            <div>${d.time}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+            ${d.assignee?`<span class="av">${d.assignee}</span>`:`<span class="av un">?</span>`}
+            <span class="chev">›</span>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderDetail(d){
+  const initials = d.name.split(' ').map(s=>s[0]).join('').slice(0,2);
+  const bg = d.sentiment==='neg'?'var(--coral)':d.sentiment==='pos'?'var(--emerald)':'var(--indigo)';
+  return `
+    <button class="back"><span class="arrow">←</span> Back to queue</button>
+    <div class="dhdr">
+      <div class="top">
+        <span class="av lg" style="background:${bg}">${initials}</span>
+        <div style="flex:1">
+          <h1>${d.name} ${d.urgent?'<span class="urg-chip">Urgent</span>':''} <span class="sig ${d.sentiment==='neg'?'risk':d.sentiment==='pos'?'good':''}">${d.sentiment==='neg'?'Negative':d.sentiment==='pos'?'Positive':'Neutral'}</span></h1>
+          <div class="sub">
+            <span>${CHAN[d.ch]} · ${d.reason}</span>
+            <span>📞 ${d.phone}</span>
+            ${d.plate!=='—'?`<span class="plate">${d.plate}</span><span>${d.car}</span>`:'<span class="sig good">New prospect</span>'}
+            <span>Dept: <b>${d.dept}</b></span>
+            <span>Assignee: ${d.assignee?STAFF[d.assignee]:'—'}</span>
+            <span>${d.time}</span>
+          </div>
+        </div>
+      </div>
+      <div class="acts">
+        ${d.ch==='call'?'<button class="btn primary">📞 Call back (VoIP)</button>':'<button class="btn primary">💬 Reply</button>'}
+        <button class="btn success">✓ Resolve</button>
+        <button class="btn">⊘ Ignore</button>
+        <button class="btn">↻ Reassign</button>
+      </div>
+    </div>
+    <div class="ai">
+      <div class="ai-lbl">✨ AI summary</div>
+      <ul>${d.aiBullets.map(b=>`<li>${b}</li>`).join('')}</ul>
+    </div>
+    <div class="panel">
+      <h3>${CHAN[d.ch]} — ${d.reason} <span class="ln">${d.time}</span></h3>
+      ${d.turns.map(t => `
+        <div class="turn">
+          <div class="t">${t.t}</div>
+          <div class="s ${t.s}">${t.spk}</div>
+          <div>${t.text}</div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="panel" style="color:var(--mute);font-size:12px">
+      History, Vehicle record, and reply composer would live below — structurally the same content as the split view, just stacked full-width.
+    </div>
+  `;
+}
+
+render();
+</script>
+</body>
+</html>

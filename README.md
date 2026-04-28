@@ -7,8 +7,16 @@ AI communication platform for automotive dealerships in Poland.
 ```
 .
 ├── backend/   # FastAPI — API, business logic, AI orchestration
+├── docs/      # Client requirements, internal solution notes, prototypes, and architecture context
 └── frontend/  # React + Vite — SPA, Auth0 login, invite management
 ```
+
+## Documentation
+
+Shared product and engineering context lives in [`docs/`](docs/). The docs are organized by provenance: client requirements, internal solution notes, internal design prototypes, architecture reference, and backend context.
+
+- [`docs/README.md`](docs/README.md) maps the documentation by source and purpose.
+- [`docs/AI_CONTEXT.md`](docs/AI_CONTEXT.md) tells agents and contributors which docs to read for common frontend, backend, domain, and dashboard tasks.
 
 ## Quick start
 
