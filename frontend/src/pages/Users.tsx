@@ -1,0 +1,107 @@
+import { useState } from 'react'
+import { useApi } from '../hooks/useApi'
+
+type Role = 'admin' | 'editor' | 'viewer'
+
+interface InviteForm {
+  email: string
+  display_name: string
+  role: Role
+}
+
+const ROLES: Role[] = ['admin', 'editor', 'viewer']
+
+const orgSlug = import.meta.env.VITE_ORG_SLUG ?? 'default'
+
+export default function Users() {
+  const { request } = useApi()
+  const [form, setForm] = useState<InviteForm>({ email: '', display_name: '', role: 'viewer' })
+  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [errorMsg, setErrorMsg] = useState('')
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setStatus('loading')
+    setErrorMsg('')
+    try {
+      await request(`/orgs/${orgSlug}/users`, {
+        method: 'POST',
+        body: JSON.stringify(form),
+      })
+      setStatus('success')
+      setForm({ email: '', display_name: '', role: 'viewer' })
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unknown error')
+      setStatus('error')
+    }
+  }
+
+  return (
+    <div className="max-w-xl">
+      <div className="mb-8">
+        <h1 className="text-2xl font-bold text-gray-900">Invite User</h1>
+        <p className="mt-1 text-sm text-gray-500">
+          Send an invite to a new team member. They will receive an email to set up their password.
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div>
+          <label className="mb-1 block text-sm font-medium text-gray-700">Email</label>
+          <input
+            type="email"
+            required
+            value={form.email}
+            onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            placeholder="user@example.com"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium text-gray-700">Display Name</label>
+          <input
+            type="text"
+            required
+            value={form.display_name}
+            onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))}
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            placeholder="Jane Smith"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium text-gray-700">Role</label>
+          <select
+            value={form.role}
+            onChange={(e) => setForm((f) => ({ ...f, role: e.target.value as Role }))}
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+          >
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r.charAt(0).toUpperCase() + r.slice(1)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {status === 'success' && (
+          <p className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">
+            Invitation sent successfully.
+          </p>
+        )}
+        {status === 'error' && (
+          <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{errorMsg}</p>
+        )}
+
+        <button
+          type="submit"
+          disabled={status === 'loading'}
+          className="w-full rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-60"
+        >
+          {status === 'loading' ? 'Sending invite…' : 'Send Invite'}
+        </button>
+      </form>
+    </div>
+  )
+}

@@ -1,9 +1,63 @@
-# cre-backend
-Core API, business logic and AI orchestration for Customer Revenue Engine
+# Otto Revenue Engine
 
-## Auth0 Invite-Only Architecture
+AI communication platform for automotive dealerships in Poland.
 
-Auth0 invite-only implementation docs and setup guide:
+## Repo structure
 
-- `docs/auth0_setup.md`
-- `config/auth0/post-login-action.js`
+```
+.
+├── backend/   # FastAPI — API, business logic, AI orchestration
+└── frontend/  # React + Vite — SPA, Auth0 login, invite management
+```
+
+## Quick start
+
+### 1. Configure environment
+
+```bash
+# Backend
+cp backend/.env.example backend/.env
+# Fill in DATABASE_URL, AUTH0_*, INTERNAL_SYNC_SECRET
+
+# Frontend
+cp frontend/.env.example frontend/.env
+# Fill in VITE_AUTH0_DOMAIN, VITE_AUTH0_CLIENT_ID, VITE_AUTH0_AUDIENCE, VITE_ORG_SLUG
+```
+
+### 2. Install frontend dependencies
+
+```bash
+cd frontend && npm install && cd ..
+```
+
+### 3. Install backend dependencies
+
+```bash
+cd backend && pip install -r requirements.txt && cd ..
+```
+
+### 4. Run both servers
+
+```bash
+make dev
+```
+
+This starts:
+- **Backend** → `http://localhost:8000` (FastAPI + uvicorn, hot-reload)
+- **Frontend** → `http://localhost:3000` (Vite dev server, proxies `/api/*` to the backend)
+
+`Ctrl+C` stops both. To run them individually:
+
+```bash
+make dev-backend
+make dev-frontend
+```
+
+## Auth0 invite-only architecture
+
+Access is by invitation only — users cannot self-register. Admins invite team members via the Users page, which calls `POST /orgs/{slug}/users` and triggers a password-setup email from Auth0.
+
+Setup docs and Auth0 action:
+
+- [`backend/docs/auth0_setup.md`](backend/docs/auth0_setup.md)
+- [`backend/config/auth0/post-login-action.js`](backend/config/auth0/post-login-action.js)
