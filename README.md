@@ -18,9 +18,32 @@ Shared product and engineering context lives in [`docs/`](docs/). The docs are o
 - [`docs/README.md`](docs/README.md) maps the documentation by source and purpose.
 - [`docs/AI_CONTEXT.md`](docs/AI_CONTEXT.md) tells agents and contributors which docs to read for common frontend, backend, domain, and dashboard tasks.
 
-## Quick start
+## Developer setup
 
-### 1. Configure environment
+### Prerequisites
+
+- Git
+- Python 3.11+ and `pip`
+- Node.js 20+ and `npm`
+- PostgreSQL-compatible database URL for the backend
+- Auth0 tenant/application/API settings for invite-only auth
+
+### 1. Clone and enter the repo
+
+```bash
+git clone git@github.com:sbinek-boop/otto_dealership_revenue_engine.git
+cd otto_dealership_revenue_engine
+```
+
+Create feature branches from the latest `main`:
+
+```bash
+git checkout main
+git pull origin main
+git checkout -b codex/your-change-name
+```
+
+### 2. Configure environment
 
 ```bash
 # Backend
@@ -32,19 +55,25 @@ cp frontend/.env.example frontend/.env
 # Fill in VITE_AUTH0_DOMAIN, VITE_AUTH0_CLIENT_ID, VITE_AUTH0_AUDIENCE, VITE_ORG_SLUG
 ```
 
-### 2. Install frontend dependencies
+Do not commit `.env` files.
+
+### 3. Install backend dependencies
+
+Using a virtual environment is recommended:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+cd backend && pip install -r requirements.txt && cd ..
+```
+
+### 4. Install frontend dependencies
 
 ```bash
 cd frontend && npm install && cd ..
 ```
 
-### 3. Install backend dependencies
-
-```bash
-cd backend && pip install -r requirements.txt && cd ..
-```
-
-### 4. Install pre-commit hooks
+### 5. Install pre-commit hooks
 
 ```bash
 pip install pre-commit
@@ -57,7 +86,13 @@ The root pre-commit config scopes checks by path:
 - Frontend linting runs for `frontend/**`
 - Lightweight file hygiene checks run across the repo
 
-### 5. Run both servers
+You can run the hooks manually before pushing:
+
+```bash
+pre-commit run --all-files
+```
+
+### 6. Run both servers
 
 ```bash
 make dev
@@ -72,6 +107,17 @@ This starts:
 ```bash
 make dev-backend
 make dev-frontend
+```
+
+### 7. Useful checks
+
+```bash
+# Backend tests, once tests are configured for your local environment
+cd backend && pytest
+
+# Frontend lint/build
+cd frontend && npm run lint
+cd frontend && npm run build
 ```
 
 ## Auth0 invite-only architecture
