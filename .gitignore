@@ -1,3 +1,8 @@
+# Node
+node_modules/
+.next/
+.nuxt/
+
 # Python
 __pycache__/
 *.py[cod]
