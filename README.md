@@ -44,7 +44,20 @@ cd frontend && npm install && cd ..
 cd backend && pip install -r requirements.txt && cd ..
 ```
 
-### 4. Run both servers
+### 4. Install pre-commit hooks
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+The root pre-commit config scopes checks by path:
+
+- Python formatting/linting runs for `backend/**/*.py`
+- Frontend linting runs for `frontend/**`
+- Lightweight file hygiene checks run across the repo
+
+### 5. Run both servers
 
 ```bash
 make dev
