@@ -6,9 +6,9 @@ from src.core.settings import get_settings
 from src.messaging import router as messaging_router
 from src.reporting import router as reporting_router
 from src.routers.internal import router as internal_router
-from src.routers.users import configure_role_map
 from src.routers.users import router as users_router
 from src.voice import router as voice_router
+from src.routers.organisations import router as organisations_router
 from src.routers.users import configure_role_map, router as users_router
 from src.services.auth0_management import shutdown_auth0_client
 from src.voice import router as voice_router
@@ -37,6 +37,7 @@ app.include_router(voice_router, prefix="/voice", tags=["Voice"])
 app.include_router(messaging_router, prefix="/messaging", tags=["Messaging"])
 app.include_router(booking_router, prefix="/booking", tags=["Booking"])
 app.include_router(reporting_router, prefix="/reporting", tags=["Reporting"])
+app.include_router(organisations_router, tags=["Organisations"])
 app.include_router(users_router, tags=["Users"])
 app.include_router(internal_router, tags=["Internal"])
 

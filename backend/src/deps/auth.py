@@ -46,15 +46,18 @@ def require_org_role(*allowed_roles: str) -> Callable[..., Awaitable[OrgMember]]
         user: User = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
     ) -> OrgMember:
-        member = await OrgMemberRepo(db).get_member_by_org_slug(
-            org_slug=org_slug,
-            user_id=user.id,
-        )
-        if not member:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Not a member of this organisation",
+        row = (
+            await db.execute(
+                select(OrgMember, Organisation.is_active)
+                .join(Organisation, Organisation.id == OrgMember.org_id)
+                .where(Organisation.slug == org_slug, OrgMember.user_id == user.id)
             )
+        ).first()
+        if not row:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a member of this organisation")
+        member, org_is_active = row
+        if not org_is_active:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Organisation is disabled")
         if member.role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

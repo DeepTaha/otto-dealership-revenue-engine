@@ -1,0 +1,133 @@
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field, StringConstraints
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.db import get_db
+from src.deps.auth import get_current_user, require_org_role, require_permission
+from src.models import OrgMember, Organisation, User
+
+router = APIRouter()
+
+SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$"
+
+SlugStr = Annotated[
+    str,
+    StringConstraints(pattern=SLUG_PATTERN, min_length=1, max_length=100),
+]
+
+
+class OrganisationCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    slug: SlugStr
+
+
+class OrganisationUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    is_active: bool | None = None
+
+
+class OrganisationResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+    slug: str
+    is_active: bool
+    created_by: uuid.UUID
+    created_at: datetime
+    updated_at: datetime | None
+    role: str | None = None  # caller's role in this org, if known
+
+    model_config = {"from_attributes": True}
+
+
+def _to_response(org: Organisation, role: str | None = None) -> OrganisationResponse:
+    return OrganisationResponse(
+        id=org.id,
+        name=org.name,
+        slug=org.slug,
+        is_active=org.is_active,
+        created_by=org.created_by,
+        created_at=org.created_at,
+        updated_at=org.updated_at,
+        role=role,
+    )
+
+
+@router.post("/orgs", status_code=status.HTTP_201_CREATED, response_model=OrganisationResponse)
+async def create_organisation(
+    body: OrganisationCreate,
+    user: User = Depends(get_current_user),
+    _perm=Depends(require_permission("create:orgs")),
+    db: AsyncSession = Depends(get_db),
+):
+    org = Organisation(name=body.name, slug=body.slug, created_by=user.id)
+    db.add(org)
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Organisation slug already exists",
+        ) from exc
+
+    db.add(
+        OrgMember(
+            user_id=user.id,
+            org_id=org.id,
+            role="admin",
+            invited_by=None,
+        )
+    )
+    await db.commit()
+    await db.refresh(org)
+    return _to_response(org, role="admin")
+
+
+@router.get("/orgs", response_model=list[OrganisationResponse])
+async def list_my_organisations(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    rows = (
+        await db.execute(
+            select(Organisation, OrgMember.role)
+            .join(OrgMember, OrgMember.org_id == Organisation.id)
+            .where(
+                OrgMember.user_id == user.id,
+                Organisation.is_active.is_(True),
+            )
+            .order_by(Organisation.created_at)
+        )
+    ).all()
+    return [_to_response(org, role=role) for org, role in rows]
+
+
+@router.get("/orgs/{org_slug}", response_model=OrganisationResponse)
+async def get_organisation(
+    member: OrgMember = Depends(require_org_role("admin", "editor", "viewer")),
+    db: AsyncSession = Depends(get_db),
+):
+    org = await db.get(Organisation, member.org_id)
+    return _to_response(org, role=member.role)
+
+
+@router.patch("/orgs/{org_slug}", response_model=OrganisationResponse)
+async def update_organisation(
+    body: OrganisationUpdate,
+    member: OrgMember = Depends(require_org_role("admin")),
+    db: AsyncSession = Depends(get_db),
+):
+    org = await db.get(Organisation, member.org_id)
+    if body.name is not None:
+        org.name = body.name
+    if body.is_active is not None:
+        org.is_active = body.is_active
+    await db.commit()
+    await db.refresh(org)
+    return _to_response(org, role=member.role)
