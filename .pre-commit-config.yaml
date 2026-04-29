@@ -7,23 +7,34 @@ repos:
         exclude: ^docs/internal/prototypes/
       - id: trailing-whitespace
         exclude: ^docs/internal/prototypes/
+      - id: check-merge-conflict
+      - id: detect-private-key
 
-  - repo: https://github.com/psf/black
-    rev: 24.3.0
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.4.4
     hooks:
-      - id: black
-        name: black backend
+      - id: ruff
+        name: ruff lint backend
+        args: [--fix]
         files: ^backend/.*\.py$
-
-  - repo: https://github.com/pycqa/flake8
-    rev: 7.0.0
-    hooks:
-      - id: flake8
-        name: flake8 backend
+      - id: ruff-format
+        name: ruff format backend
         files: ^backend/.*\.py$
 
   - repo: local
     hooks:
+      - id: backend-typecheck
+        name: mypy backend
+        entry: bash -c 'cd backend && uv run mypy --config-file pyproject.toml src'
+        language: system
+        files: ^backend/.*\.py$
+        pass_filenames: false
+      - id: frontend-typecheck
+        name: tsc frontend
+        entry: bash -c 'cd frontend && npx tsc --noEmit'
+        language: system
+        files: ^frontend/
+        pass_filenames: false
       - id: frontend-lint
         name: eslint frontend
         entry: bash -c 'cd frontend && npm run lint'

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
 import httpx
 import jwt
@@ -33,15 +33,25 @@ class JwksCache:
         header = jwt.get_unverified_header(token)
         kid = header.get("kid")
         if not kid:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token header")
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid token header",
+            )
         key = next((k for k in keys.get("keys", []) if k.get("kid") == kid), None)
         if not key:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Signing key not found")
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Signing key not found",
+            )
         return jwt.algorithms.RSAAlgorithm.from_jwk(key)
 
     async def _get_keys(self) -> dict[str, Any]:
-        now = datetime.now(timezone.utc)
-        if self._cached_keys is not None and self._expires_at is not None and now < self._expires_at:
+        now = datetime.now(UTC)
+        if (
+            self._cached_keys is not None
+            and self._expires_at is not None
+            and now < self._expires_at
+        ):
             return self._cached_keys
 
         jwks_url = f"https://{settings.AUTH0_DOMAIN}/.well-known/jwks.json"
@@ -49,13 +59,16 @@ class JwksCache:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 response = await client.get(jwks_url)
             response.raise_for_status()
-            self._cached_keys = response.json()
+            self._cached_keys = cast(dict[str, Any], response.json())
             self._expires_at = now + timedelta(seconds=self._ttl_seconds)
             return self._cached_keys
-        except httpx.HTTPError:
+        except httpx.HTTPError as exc:
             if self._cached_keys is not None:
                 return self._cached_keys
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Unable to fetch JWKS")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Unable to fetch JWKS",
+            ) from exc
 
 
 jwks_cache = JwksCache()
@@ -73,7 +86,10 @@ async def decode_access_token(credentials: HTTPAuthorizationCredentials) -> Toke
             issuer=f"https://{settings.AUTH0_DOMAIN}/",
         )
     except InvalidTokenError as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token") from exc
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token",
+        ) from exc
 
     return TokenPayload(
         sub=payload.get("sub", ""),
