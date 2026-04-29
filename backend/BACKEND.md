@@ -20,6 +20,13 @@ The users flow is the reference pattern:
 
 When adding a new domain, follow the same shape. Keep external API compensation logic in services, not routers.
 
+## API Naming Convention
+
+- Keep Python internals in `snake_case`: ORM attributes, service parameters, repo methods, and Pydantic model fields.
+- Expose frontend JSON in `camelCase` for both request bodies and response bodies.
+- New Pydantic schemas should accept frontend `camelCase` input and serialize responses with `camelCase` aliases.
+- Do not pass `snake_case` response keys to frontend code unless maintaining an existing legacy response shape.
+
 ## AI And Prompts
 
 Do not create `src/ai/` or store AI prompt text in this repository for now. If AI provider integration becomes necessary, keep prompt content in the external system chosen for runtime configuration and store only stable identifiers or client code here after the architecture is revisited.
