@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     )
 
     ACCESS_TOKEN_TTL_SECONDS: int = 86400
+    AUTH0_HTTP_TIMEOUT_SECONDS: float = 15.0
 
 
 @lru_cache
