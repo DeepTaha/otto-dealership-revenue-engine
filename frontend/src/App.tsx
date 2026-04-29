@@ -4,7 +4,25 @@ import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
+import OwnerDashboard from './pages/OwnerDashboard'
+import EmployeeDashboard from './pages/EmployeeDashboard'
+import MemberDetail from './pages/MemberDetail'
+import Profile from './pages/Profile'
 import Users from './pages/Users'
+import { usePermissions } from './hooks/usePermissions'
+
+function LandingRedirect() {
+  const { permissions, isLoading } = usePermissions()
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center text-sm text-gray-500">
+        <span className="mr-2 inline-block h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-brand-500" />
+        Loading…
+      </div>
+    )
+  }
+  return <Navigate to={permissions.includes('analytics:view') ? '/analytics' : '/queue'} replace />
+}
 
 function App() {
   const { isLoading } = useAuth0()
@@ -28,11 +46,15 @@ function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<Dashboard />} />
+        <Route index element={<LandingRedirect />} />
+        <Route path="user" element={<Dashboard />} />
+        <Route path="user/:userId" element={<MemberDetail />} />
+        <Route path="analytics" element={<OwnerDashboard />} />
+        <Route path="queue" element={<EmployeeDashboard />} />
+        <Route path="profile" element={<Profile />} />
         <Route path="users" element={<Users />} />
       </Route>
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<LandingRedirect />} />
     </Routes>
   )
 }

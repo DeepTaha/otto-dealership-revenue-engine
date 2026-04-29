@@ -1,23 +1,58 @@
-import { Link, NavLink } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth0 } from '@auth0/auth0-react'
+import { usePermissions } from '../hooks/usePermissions'
 
-const navItems = [
-  { to: '/dashboard', label: 'Dashboard' },
-  { to: '/users', label: 'Users' },
+interface NavItem {
+  to: string
+  label: string
+  permission?: string
+}
+
+const navItems: NavItem[] = [
+  { to: '/analytics', label: 'Analytics', permission: 'analytics:view' },
+  { to: '/queue', label: 'Queue' },
+  { to: '/user', label: 'User' },
 ]
 
 export default function Navbar() {
   const { user, logout } = useAuth0()
+  const { permissions, isLoading: permsLoading } = usePermissions()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const popRef = useRef<HTMLDivElement>(null)
+
+  const displayName = user?.name || user?.email || 'User'
+  const initial = displayName.charAt(0).toUpperCase()
+  const visibleNavItems = navItems.filter(
+    (item) => !item.permission || (!permsLoading && permissions.includes(item.permission)),
+  )
+
+  useEffect(() => {
+    if (!open) return
+    const onClickOutside = (e: MouseEvent) => {
+      if (popRef.current && !popRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onClickOutside)
+    document.addEventListener('keydown', onEsc)
+    return () => {
+      document.removeEventListener('mousedown', onClickOutside)
+      document.removeEventListener('keydown', onEsc)
+    }
+  }, [open])
 
   return (
     <header className="border-b border-gray-200 bg-white">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-8">
-          <Link to="/dashboard" className="text-lg font-semibold text-brand-600">
+          <Link to="/user" className="text-lg font-semibold text-brand-600">
             Otto Revenue Engine
           </Link>
           <nav className="hidden gap-1 sm:flex">
-            {navItems.map(({ to, label }) => (
+            {visibleNavItems.map(({ to, label }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -34,14 +69,59 @@ export default function Navbar() {
             ))}
           </nav>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="hidden text-sm text-gray-600 sm:block">{user?.email}</span>
+
+        <div ref={popRef} className="relative">
           <button
-            onClick={() => logout({ logoutParams: { returnTo: window.location.origin + '/login' } })}
-            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-label="Open profile menu"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            title={displayName}
+            className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-brand-500 text-sm font-semibold text-white hover:bg-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2"
           >
-            Sign out
+            {user?.picture ? (
+              <img src={user.picture} alt="" className="h-full w-full object-cover" />
+            ) : (
+              initial
+            )}
           </button>
+
+          {open && (
+            <div
+              role="menu"
+              className="absolute right-0 top-12 z-50 w-56 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg"
+            >
+              <div className="border-b border-gray-100 px-4 py-3">
+                <p className="truncate text-sm font-semibold text-gray-900">{displayName}</p>
+                {user?.email && (
+                  <p className="truncate text-xs text-gray-500">{user.email}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false)
+                  navigate('/profile')
+                }}
+                className="block w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50"
+              >
+                Profile
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false)
+                  logout({ logoutParams: { returnTo: window.location.origin + '/login' } })
+                }}
+                className="block w-full border-t border-gray-100 px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50"
+              >
+                Sign out
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

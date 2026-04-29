@@ -8,11 +8,11 @@ import './index.css'
 const domain = import.meta.env.VITE_AUTH0_DOMAIN
 const clientId = import.meta.env.VITE_AUTH0_CLIENT_ID
 
-function Auth0ProviderWithNavigate({ children }) {
+function Auth0ProviderWithNavigate({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
 
-  const onRedirectCallback = (appState) => {
-    navigate(appState?.returnTo || '/dashboard', { replace: true })
+  const onRedirectCallback = (appState?: AppState) => {
+    navigate(appState?.returnTo || '/', { replace: true })
   }
 
   return (
@@ -22,7 +22,7 @@ function Auth0ProviderWithNavigate({ children }) {
       authorizationParams={{
         redirect_uri: window.location.origin,
         audience: "https://api.otto.com",   // ✅ MUST
-        scope: "openid profile email"
+        scope: "openid profile email offline_access"
       }}
       cacheLocation="localstorage"   // 🔥 IMPORTANT CHANGE
       useRefreshTokens={true}
@@ -33,7 +33,7 @@ function Auth0ProviderWithNavigate({ children }) {
   )
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
       <Auth0ProviderWithNavigate>
