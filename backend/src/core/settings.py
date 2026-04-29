@@ -18,16 +18,28 @@ class Settings(BaseSettings):
     AUTH0_MGMT_CLIENT_SECRET: str = Field(..., description="Auth0 M2M client secret")
     AUTH0_DB_CONNECTION: str = "Username-Password-Authentication"
 
-    AUTH0_ROLE_ID_ADMIN: str = Field(..., description="Auth0 role ID for admin")
-    AUTH0_ROLE_ID_EDITOR: str = Field(..., description="Auth0 role ID for editor")
-    AUTH0_ROLE_ID_VIEWER: str = Field(..., description="Auth0 role ID for viewer")
+    AUTH0_ROLE_ADMIN: str = Field(..., min_length=1, description="Auth0 role ID for admin (rol_xxx)")
+    AUTH0_ROLE_EDITOR: str = Field(..., min_length=1, description="Auth0 role ID for editor (rol_xxx)")
+    AUTH0_ROLE_VIEWER: str = Field(..., min_length=1, description="Auth0 role ID for viewer (rol_xxx)")
 
     INTERNAL_SYNC_SECRET: str = Field(
         ...,
         description="Shared secret for Auth0 action /internal/sync",
     )
 
+    AUTH0_AUTOCREATE_USERS: bool = Field(
+        default=False,
+        description="If true, get_principal auto-provisions a User row on first login when the token has an email claim. If false, missing users yield 404.",
+    )
+
     ACCESS_TOKEN_TTL_SECONDS: int = 86400
+    AUTH0_HTTP_TIMEOUT_SECONDS: float = 15.0
+
+    CORS_ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.CORS_ALLOWED_ORIGINS.split(",") if o.strip()]
 
 
 @lru_cache

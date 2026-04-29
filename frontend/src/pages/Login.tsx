@@ -1,16 +1,23 @@
 import { useEffect } from 'react'
 import { useAuth0 } from '@auth0/auth0-react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+
+interface LoginLocationState {
+  from?: string
+}
 
 export default function Login() {
-  const { loginWithRedirect, isAuthenticated, isLoading } = useAuth0()
+  const { loginWithRedirect, isAuthenticated, isLoading, error } = useAuth0()
   const navigate = useNavigate()
+  const location = useLocation()
+
+  const returnTo = (location.state as LoginLocationState | null)?.from ?? '/dashboard'
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      navigate('/', { replace: true })
+      navigate(returnTo, { replace: true })
     }
-  }, [isAuthenticated, isLoading, navigate])
+  }, [isAuthenticated, isLoading, navigate, returnTo])
 
   if (isLoading) {
     return (
@@ -19,6 +26,11 @@ export default function Login() {
       </div>
     )
   }
+
+  const handleLogin = () =>
+    loginWithRedirect({
+      appState: { returnTo },
+    })
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50">
@@ -29,12 +41,20 @@ export default function Login() {
             AI communication platform for automotive dealerships
           </p>
         </div>
+
         <button
-          onClick={() => loginWithRedirect()}
+          onClick={handleLogin}
           className="w-full rounded-lg bg-brand-500 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2"
         >
-          Sign in with Auth0
+          Sign in with email & password
         </button>
+
+        {error && (
+          <p className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error.message}
+          </p>
+        )}
+
         <p className="mt-6 text-center text-xs text-gray-400">
           Access is by invitation only. Contact your administrator to request access.
         </p>
