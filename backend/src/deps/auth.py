@@ -92,7 +92,10 @@ async def _maybe_autocreate_user(payload: TokenPayload, db: AsyncSession) -> Use
         await db.rollback()
         user = await db.scalar(select(User).where(User.auth0_sub == payload.sub))
         if user is None:
-            raise
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="User auto-provisioning race: record missing after rollback",
+            ) from None
     else:
         await db.refresh(user)
     return user
