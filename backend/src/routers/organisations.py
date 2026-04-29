@@ -9,7 +9,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db import get_db
-from src.deps.auth import get_current_user, require_org_role, require_permission
+from src.deps.auth import (
+    Principal,
+    ServiceIdentity,
+    get_current_user,
+    get_principal,
+    require_org_role,
+    require_permission,
+)
 from src.models import OrgMember, Organisation, User
 
 router = APIRouter()
@@ -90,16 +97,31 @@ async def create_organisation(
 
 
 @router.get("/orgs", response_model=list[OrganisationResponse])
-async def list_my_organisations(
-    user: User = Depends(get_current_user),
+async def list_organisations(
+    principal: Principal = Depends(get_principal),
     db: AsyncSession = Depends(get_db),
 ):
+    """List organisations.
+
+    User token → orgs the user is a member of (with their role).
+    M2M token  → all active orgs (no per-row role).
+    """
+    if isinstance(principal, ServiceIdentity):
+        orgs = (
+            await db.scalars(
+                select(Organisation)
+                .where(Organisation.is_active.is_(True))
+                .order_by(Organisation.created_at)
+            )
+        ).all()
+        return [_to_response(org) for org in orgs]
+
     rows = (
         await db.execute(
             select(Organisation, OrgMember.role)
             .join(OrgMember, OrgMember.org_id == Organisation.id)
             .where(
-                OrgMember.user_id == user.id,
+                OrgMember.user_id == principal.id,
                 Organisation.is_active.is_(True),
             )
             .order_by(Organisation.created_at)

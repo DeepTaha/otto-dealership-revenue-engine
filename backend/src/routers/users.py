@@ -85,9 +85,13 @@ AUTH0_ROLE_IDS: dict[str, str] = {}
 
 
 def configure_role_map(admin: str, editor: str, viewer: str) -> None:
+    missing = [name for name, val in (("admin", admin), ("editor", editor), ("viewer", viewer)) if not val]
+    if missing:
+        raise RuntimeError(f"Auth0 role IDs not configured for: {', '.join(missing)}")
     AUTH0_ROLE_IDS["admin"] = admin
     AUTH0_ROLE_IDS["editor"] = editor
     AUTH0_ROLE_IDS["viewer"] = viewer
+    logger.info("Auth0 role map loaded: admin=%s editor=%s viewer=%s", admin, editor, viewer)
 
 
 async def _rollback_auth0_user(

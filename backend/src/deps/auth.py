@@ -1,36 +1,126 @@
 from collections.abc import Awaitable, Callable
 
-from fastapi import Depends, HTTPException, Path, status
 from fastapi.security import HTTPAuthorizationCredentials
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Union
+
+from fastapi import Depends, HTTPException, Path, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.jwt import TokenPayload, bearer_scheme, decode_access_token
+from src.core.settings import get_settings
 from src.db import get_db
 from src.models import OrgMember, User
 from src.repos.users import OrgMemberRepo, UserRepo
 
 
-async def get_token_payload(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-) -> TokenPayload:
+@dataclass(frozen=True)
+class ServiceIdentity:
+    """Non-user principal: an Auth0 client_credentials (M2M) caller.
+
+    Mirrors the shape of `User` enough that handlers can branch on type,
+    but carries token-derived authorization data instead of DB fields.
+    """
+
+    sub: str
+    permissions: list[str]
+    scopes: list[str]
+    type: str = "service"
+
+
+Principal = Union[User, ServiceIdentity]
+
+
+async def get_token_payload(credentials=Depends(bearer_scheme)) -> TokenPayload:
     return await decode_access_token(credentials)
 
 
-async def get_current_user(
+async def get_principal(
     payload: TokenPayload = Depends(get_token_payload),
     db: AsyncSession = Depends(get_db),
-) -> User:
-    user = await UserRepo(db).get_by_auth0_sub(payload.sub)
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+) -> Principal:
+    """Resolve the authenticated principal — User OR ServiceIdentity.
+
+    M2M tokens skip the DB and return a ServiceIdentity. User tokens are
+    looked up by `auth0_sub`; if missing, behavior is governed by
+    `AUTH0_AUTOCREATE_USERS` (default: 404).
+    """
+    if payload.is_m2m:
+        return ServiceIdentity(
+            sub=payload.sub,
+            permissions=payload.permissions,
+            scopes=payload.scopes,
+        )
+
+    user = await db.scalar(select(User).where(User.auth0_sub == payload.sub))
+    if user is None:
+        user = await _maybe_autocreate_user(payload, db)
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User is disabled")
     return user
 
 
-def require_permission(permission: str) -> Callable[..., Awaitable[TokenPayload]]:
+async def _maybe_autocreate_user(payload: TokenPayload, db: AsyncSession) -> User:
+    settings = get_settings()
+    if not settings.AUTH0_AUTOCREATE_USERS:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    # Auth0 namespaces custom claims; access tokens commonly omit `email`
+    # unless the API is configured to include it. Fall back to a namespaced claim.
+    email = payload.raw.get("email") or payload.raw.get(
+        f"https://{settings.AUTH0_DOMAIN}/email"
+    )
+    if not email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot auto-provision user: token missing email claim",
+        )
+
+    user = User(
+        auth0_sub=payload.sub,
+        email=email,
+        display_name=payload.raw.get("name"),
+    )
+    db.add(user)
+    try:
+        await db.commit()
+    except IntegrityError:
+        # Race: another concurrent request inserted the same auth0_sub/email.
+        await db.rollback()
+        user = await db.scalar(select(User).where(User.auth0_sub == payload.sub))
+        if user is None:
+            raise
+    else:
+        await db.refresh(user)
+    return user
+
+
+async def get_current_user(
+    principal: Principal = Depends(get_principal),
+) -> User:
+    """Strict dependency: rejects M2M tokens.
+
+    Use this for endpoints that operate on a per-user resource (e.g. "my orgs").
+    For endpoints that should accept either, depend on `get_principal` directly.
+    """
+    if isinstance(principal, ServiceIdentity):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="This endpoint requires a user token, not a service token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return principal
+
+
+def require_permission(permission: str) -> Callable:
+    """Authorize on either Auth0 RBAC `permissions` (user) or OAuth `scope` (M2M)."""
+
     async def guard(payload: TokenPayload = Depends(get_token_payload)) -> TokenPayload:
-        if permission not in (payload.permissions or []):
+        granted = set(payload.permissions or []) | set(payload.scopes)
+        if permission not in granted:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Insufficient permissions",
@@ -40,7 +130,9 @@ def require_permission(permission: str) -> Callable[..., Awaitable[TokenPayload]
     return guard
 
 
-def require_org_role(*allowed_roles: str) -> Callable[..., Awaitable[OrgMember]]:
+def require_org_role(*allowed_roles: str) -> Callable:
+    """Org-membership check. User-only by design — M2M tokens have no org membership."""
+
     async def guard(
         org_slug: str = Path(...),
         user: User = Depends(get_current_user),

@@ -13,6 +13,7 @@ from src.routers.internal import router as internal_router
 from src.routers.users import router as users_router
 from src.voice import router as voice_router
 from src.routers.organisations import router as organisations_router
+from src.auth.jwt import jwks_client
 from src.routers.users import configure_role_map, router as users_router
 from src.services.auth0_management import (
     Auth0AuthError,
@@ -22,7 +23,6 @@ from src.services.auth0_management import (
     shutdown_auth0_client,
 )
 from src.voice import router as voice_router
-
 logger = logging.getLogger(__name__)
 
 
@@ -30,10 +30,15 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     settings = get_settings()
     configure_role_map(
-        admin=settings.AUTH0_ROLE_ID_ADMIN,
-        editor=settings.AUTH0_ROLE_ID_EDITOR,
-        viewer=settings.AUTH0_ROLE_ID_VIEWER,
+        admin=settings.AUTH0_ROLE_ADMIN,
+        editor=settings.AUTH0_ROLE_EDITOR,
+        viewer=settings.AUTH0_ROLE_VIEWER,
     )
+    try:
+        await jwks_client.prefetch()
+        logger.warning("JWKS prefetch OK at startup")
+    except Exception as exc:
+        logger.error("JWKS prefetch failed at startup: %s — will retry on first request", exc)
     yield
     await shutdown_auth0_client()
 
@@ -89,14 +94,9 @@ async def auth0_error_handler(request: Request, exc: Auth0Error) -> JSONResponse
     )
 
 
-app.include_router(me_router, tags=["Me"])
 app.include_router(organisations_router, tags=["Organisations"])
 app.include_router(users_router, tags=["Users"])
 app.include_router(internal_router, tags=["Internal"])
-app.include_router(voice_router, prefix="/voice", tags=["Voice"])
-app.include_router(messaging_router, prefix="/messaging", tags=["Messaging"])
-app.include_router(booking_router, prefix="/booking", tags=["Booking"])
-app.include_router(reporting_router, prefix="/reporting", tags=["Reporting"])
 
 
 @app.get("/")
