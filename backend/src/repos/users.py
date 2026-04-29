@@ -18,6 +18,12 @@ class UserRepo:
             await self.db.scalar(select(User).where(User.auth0_sub == auth0_sub)),
         )
 
+    async def get_by_email(self, email: str) -> User | None:
+        return cast(
+            User | None,
+            await self.db.scalar(select(User).where(User.email == email)),
+        )
+
     async def get_by_id(self, user_id: uuid.UUID) -> User | None:
         return cast(User | None, await self.db.get(User, user_id))
 

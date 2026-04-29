@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +33,20 @@ class CreateUserRequest(BaseModel):
     display_name: str
     role: Role
 
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
+
+    @field_validator("display_name", mode="before")
+    @classmethod
+    def strip_display_name(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip()
+        return v
+
 
 class InviteResponse(BaseModel):
     status: Literal["invited"] = "invited"
@@ -53,6 +67,13 @@ class UpdateUserRequest(BaseModel):
 class UpdateUserProfileRequest(BaseModel):
     email: EmailStr | None = None
     display_name: str | None = None
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
 
 
 class MemberResponse(BaseModel):
@@ -147,6 +168,12 @@ async def create_user(
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ) -> InviteResponse:
     role_id = AUTH0_ROLE_IDS[body.role]
+
+    if await UserRepo(db).get_by_email(body.email):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="User with this email already exists",
+        )
 
     # Phase 1 — create the Auth0 user
     try:
