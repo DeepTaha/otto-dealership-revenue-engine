@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_TTL_SECONDS: int = 86400
     AUTH0_HTTP_TIMEOUT_SECONDS: float = 15.0
 
+    CORS_ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.CORS_ALLOWED_ORIGINS.split(",") if o.strip()]
+
 
 @lru_cache
 def get_settings() -> Settings:
