@@ -1,4 +1,5 @@
 import uuid
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +13,10 @@ class UserRepo:
         self.db = db
 
     async def get_by_auth0_sub(self, auth0_sub: str) -> User | None:
-        return await self.db.scalar(select(User).where(User.auth0_sub == auth0_sub))
+        return cast(
+            User | None,
+            await self.db.scalar(select(User).where(User.auth0_sub == auth0_sub)),
+        )
 
     async def create_with_org_membership(
         self,
@@ -49,8 +53,11 @@ class OrgMemberRepo:
         org_slug: str,
         user_id: uuid.UUID,
     ) -> OrgMember | None:
-        return await self.db.scalar(
-            select(OrgMember)
-            .join(Organisation, Organisation.id == OrgMember.org_id)
-            .where(Organisation.slug == org_slug, OrgMember.user_id == user_id)
+        return cast(
+            OrgMember | None,
+            await self.db.scalar(
+                select(OrgMember)
+                .join(Organisation, Organisation.id == OrgMember.org_id)
+                .where(Organisation.slug == org_slug, OrgMember.user_id == user_id)
+            ),
         )

@@ -29,7 +29,7 @@ class UserInvitationService:
         auth0_sub: str | None = None
         try:
             auth0_user = await self.auth0.create_user(email=body.email, name=body.display_name)
-            auth0_sub = auth0_user["user_id"]
+            auth0_sub = str(auth0_user["user_id"])
 
             role_id = self.role_ids[body.role]
             await self.auth0.assign_role(auth0_sub, role_id)

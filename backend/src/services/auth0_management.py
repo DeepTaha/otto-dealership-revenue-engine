@@ -1,5 +1,5 @@
 import secrets
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -27,7 +27,7 @@ class Auth0ManagementClient:
                 },
             )
         response.raise_for_status()
-        return response.json()["access_token"]
+        return cast(str, response.json()["access_token"])
 
     async def create_user(self, email: str, name: str) -> dict[str, Any]:
         token = await self._get_token()
@@ -45,7 +45,7 @@ class Auth0ManagementClient:
                 },
             )
         response.raise_for_status()
-        return response.json()
+        return cast(dict[str, Any], response.json())
 
     async def assign_role(self, auth0_sub: str, role_id: str) -> None:
         token = await self._get_token()

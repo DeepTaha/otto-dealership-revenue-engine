@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import jwt
@@ -59,7 +59,7 @@ class JwksCache:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 response = await client.get(jwks_url)
             response.raise_for_status()
-            self._cached_keys = response.json()
+            self._cached_keys = cast(dict[str, Any], response.json())
             self._expires_at = now + timedelta(seconds=self._ttl_seconds)
             return self._cached_keys
         except httpx.HTTPError as exc:
