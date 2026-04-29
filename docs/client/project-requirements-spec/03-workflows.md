@@ -14,13 +14,13 @@ AI answers immediately, identifies the customer need, gathers necessary details,
 
 ### **Key Steps**
 
-* customer initiates call/SMS/chat  
-* AI identifies service intent  
-* AI collects vehicle and customer details  
-* AI determines appointment type  
-* AI offers available times or captures request  
-* AI confirms booking  
-* AI sends confirmation and reminder sequence  
+* customer initiates call/SMS/chat
+* AI identifies service intent
+* AI collects vehicle and customer details
+* AI determines appointment type
+* AI offers available times or captures request
+* AI confirms booking
+* AI sends confirmation and reminder sequence
 * AI logs conversation and outcome
 
 ## **Workflow 2: Missed Call Recovery**
@@ -35,10 +35,10 @@ Any missed call triggers an automatic SMS follow-up within minutes, offering the
 
 ### **Key Steps**
 
-* missed call detected  
-* system sends branded follow-up SMS  
-* customer selects booking / callback / message option  
-* AI continues conversation  
+* missed call detected
+* system sends branded follow-up SMS
+* customer selects booking / callback / message option
+* AI continues conversation
 * unresolved cases route to staff queue
 
 ## **Workflow 3: Appointment Reminder and Confirmation**
@@ -53,10 +53,10 @@ The system automatically sends reminders, obtains confirmations, supports resche
 
 ### **Key Steps**
 
-* appointment scheduled  
-* reminder sequence triggered based on timing rules  
-* customer confirms / reschedules / asks question  
-* system updates status  
+* appointment scheduled
+* reminder sequence triggered based on timing rules
+* customer confirms / reschedules / asks question
+* system updates status
 * staff alerted when intervention is needed
 
 ## **Workflow 4: Service Status Updates**
@@ -71,10 +71,10 @@ The platform sends proactive updates at key service milestones and answers basic
 
 ### **Key Steps**
 
-* service order status changes  
-* event triggers outbound update  
-* customer receives SMS/chat update  
-* customer can ask follow-up questions  
+* service order status changes
+* event triggers outbound update
+* customer receives SMS/chat update
+* customer can ask follow-up questions
 * escalations go to advisor if needed
 
 ## **Workflow 5: Parts Inquiry and Purchase**
@@ -89,10 +89,10 @@ AI captures parts requests, verifies basic details, communicates availability or
 
 ### **Key Steps**
 
-* customer requests part  
-* AI captures vehicle/part context  
-* system checks rules or inventory feed if available  
-* AI responds with availability / next steps  
+* customer requests part
+* AI captures vehicle/part context
+* system checks rules or inventory feed if available
+* AI responds with availability / next steps
 * purchase or staff handoff initiated
 
 ## **Workflow 6: Post-Service Follow-Up**
@@ -107,10 +107,10 @@ The system sends follow-up messages, collects feedback, prompts review requests,
 
 ### **Key Steps**
 
-* repair order closed  
-* post-service message sent  
-* feedback collected  
-* issues escalated if negative  
+* repair order closed
+* post-service message sent
+* feedback collected
+* issues escalated if negative
 * future outreach or next-service reminder scheduled
 
 ## **Workflow 7: Declined Service Recovery**
@@ -125,10 +125,10 @@ Customers receive structured follow-up messaging reminding them of deferred work
 
 ### **Key Steps**
 
-* declined work recorded  
-* timed follow-up campaign triggered  
-* AI explains relevance and urgency  
-* customer books or requests more info  
+* declined work recorded
+* timed follow-up campaign triggered
+* AI explains relevance and urgency
+* customer books or requests more info
 * unresolved opportunities remain in nurture flow
 
 ## **Workflow 8: Sales Lead – Missed Call Recovery**
@@ -143,11 +143,11 @@ Missed calls trigger immediate AI SMS follow-up.
 
 ### **Steps**
 
-* missed call detected  
-* SMS sent instantly  
-* AI engages conversation  
-* qualifies intent  
-* books appointment or schedules callback  
+* missed call detected
+* SMS sent instantly
+* AI engages conversation
+* qualifies intent
+* books appointment or schedules callback
 * logs lead
 
 ---
@@ -164,12 +164,12 @@ Call routes to AI voice agent if rep unavailable.
 
 ### **Steps**
 
-* call not answered  
-* AI picks up  
-* greets customer  
-* identifies intent  
-* captures lead info  
-* offers next steps (test drive, callback)  
+* call not answered
+* AI picks up
+* greets customer
+* identifies intent
+* captures lead info
+* offers next steps (test drive, callback)
 * escalates if needed
 
 ---
@@ -178,10 +178,10 @@ Call routes to AI voice agent if rep unavailable.
 
 ### **Steps**
 
-* customer messages dealership or replies  
-* AI continues conversation  
-* qualifies lead  
-* schedules test drive or callback  
+* customer messages dealership or replies
+* AI continues conversation
+* qualifies lead
+* schedules test drive or callback
 * syncs with rep
 
 ---
@@ -190,15 +190,14 @@ Call routes to AI voice agent if rep unavailable.
 
 ### **Rep States**
 
-* available  
-* busy  
-* meeting  
-* test drive  
-* after hours  
+* available
+* busy
+* meeting
+* test drive
+* after hours
 * do not disturb
 
 ### **Behavior**
 
-* AI adapts routing based on status  
+* AI adapts routing based on status
 * ensures no conversation is dropped
-

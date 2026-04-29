@@ -2,8 +2,8 @@
 
 ## **Structure**
 
-* **V1 → fast ROI, core engine**  
-* **V1.5 → expansion \+ monetization**  
+* **V1 → fast ROI, core engine**
+* **V1.5 → expansion \+ monetization**
 * **V2 → differentiation \+ scale**
 
 ---
@@ -18,10 +18,10 @@ AI answers inbound service calls, identifies intent, and handles booking or rout
 
 ### **Capabilities**
 
-* call answering  
-* intent detection (booking, status, question)  
-* basic data collection  
-* appointment booking or lead capture  
+* call answering
+* intent detection (booking, status, question)
+* basic data collection
+* appointment booking or lead capture
 * human escalation
 
 ### **Business Impact**
@@ -30,7 +30,7 @@ AI answers inbound service calls, identifies intent, and handles booking or rout
 
 ### **Dependencies**
 
-* telephony provider  
+* telephony provider
 * scheduling logic (basic or integrated)
 
 ---
@@ -43,9 +43,9 @@ Automatic SMS sent after missed calls to recover lost demand.
 
 ### **Capabilities**
 
-* instant SMS follow-up  
-* conversation continuation via AI  
-* booking flow via text  
+* instant SMS follow-up
+* conversation continuation via AI
+* booking flow via text
 * callback request option
 
 ### **Business Impact**
@@ -54,7 +54,7 @@ Automatic SMS sent after missed calls to recover lost demand.
 
 ### **Dependencies**
 
-* SMS provider  
+* SMS provider
 * call detection
 
 ---
@@ -67,10 +67,10 @@ Central logic for booking, rescheduling, and confirmations.
 
 ### **Capabilities**
 
-* service type detection  
-* slot suggestion (rules-based initially)  
-* confirmation messages  
-* rescheduling  
+* service type detection
+* slot suggestion (rules-based initially)
+* confirmation messages
+* rescheduling
 * cancellation
 
 ### **Business Impact**
@@ -91,9 +91,9 @@ Automated reminders to reduce no-shows.
 
 ### **Capabilities**
 
-* configurable reminder timing  
-* confirmation tracking  
-* reschedule flow  
+* configurable reminder timing
+* confirmation tracking
+* reschedule flow
 * no-show prediction (basic)
 
 ### **Business Impact**
@@ -110,8 +110,8 @@ Outbound updates based on predefined triggers.
 
 ### **Capabilities**
 
-* status message templates  
-* inbound “what’s the status?” handling  
+* status message templates
+* inbound “what’s the status?” handling
 * escalation to advisor
 
 ### **Business Impact**
@@ -128,9 +128,9 @@ Single AI handling SMS and website chat.
 
 ### **Capabilities**
 
-* multi-channel conversation  
-* context persistence  
-* intent detection  
+* multi-channel conversation
+* context persistence
+* intent detection
 * booking \+ FAQ handling
 
 ### **Business Impact**
@@ -147,9 +147,9 @@ Seamless handoff to staff.
 
 ### **Capabilities**
 
-* trigger-based escalation  
-* staff notification  
-* conversation transfer  
+* trigger-based escalation
+* staff notification
+* conversation transfer
 * fallback routing
 
 ### **Business Impact**
@@ -166,10 +166,10 @@ Visibility into performance.
 
 ### **Metrics**
 
-* calls answered  
-* missed calls recovered  
-* bookings created  
-* response time  
+* calls answered
+* missed calls recovered
+* bookings created
+* response time
 * conversation volume
 
 ### **Business Impact**
@@ -192,11 +192,11 @@ AI protects and converts sales leads when reps are unavailable.
 
 ### **Capabilities**
 
-* missed call recovery (sales)  
-* AI SMS follow-up  
-* lead qualification  
-* test drive booking  
-* callback scheduling  
+* missed call recovery (sales)
+* AI SMS follow-up
+* lead qualification
+* test drive booking
+* callback scheduling
 * CRM-ready lead capture
 
 ### **Business Impact**
@@ -213,10 +213,10 @@ AI answers calls when sales rep doesn’t pick up.
 
 ### **Capabilities**
 
-* real-time call interception  
-* dealership-branded greeting  
-* intent capture  
-* appointment scheduling  
+* real-time call interception
+* dealership-branded greeting
+* intent capture
+* appointment scheduling
 * escalation
 
 ### **Business Impact**
@@ -233,16 +233,16 @@ Controls system behavior based on rep availability.
 
 ### **States**
 
-* available  
-* busy  
-* meeting  
-* test drive  
-* after hours  
+* available
+* busy
+* meeting
+* test drive
+* after hours
 * DND
 
 ### **Behavior**
 
-* dynamic routing  
+* dynamic routing
 * AI takeover logic
 
 ### **Business Impact**
@@ -259,10 +259,10 @@ Structured lead capture for sales.
 
 ### **Capabilities**
 
-* vehicle interest  
-* budget signals  
-* urgency  
-* trade-in intent  
+* vehicle interest
+* budget signals
+* urgency
+* trade-in intent
 * appointment readiness
 
 ### **Business Impact**
@@ -279,9 +279,9 @@ Dedicated booking flow for sales.
 
 ### **Capabilities**
 
-* vehicle selection  
-* time scheduling  
-* confirmation  
+* vehicle selection
+* time scheduling
+* confirmation
 * reminders
 
 ### **Business Impact**
@@ -298,8 +298,8 @@ Follow-up on missed appointments.
 
 ### **Capabilities**
 
-* automatic re-engagement  
-* reschedule flow  
+* automatic re-engagement
+* reschedule flow
 * urgency messaging
 
 ### **Business Impact**
@@ -332,8 +332,8 @@ Push interactions into dealership systems.
 
 ### **Capabilities**
 
-* lead creation  
-* appointment sync  
+* lead creation
+* appointment sync
 * conversation logging
 
 ### **Business Impact**
@@ -356,8 +356,8 @@ Re-engage customers on recommended but declined work.
 
 ### **Capabilities**
 
-* timed campaigns  
-* value messaging  
+* timed campaigns
+* value messaging
 * rebooking
 
 ### **Business Impact**
@@ -374,8 +374,8 @@ AI-driven outbound engagement.
 
 ### **Examples**
 
-* oil change reminders  
-* seasonal campaigns  
+* oil change reminders
+* seasonal campaigns
 * mileage-based triggers
 
 ### **Business Impact**
@@ -392,9 +392,9 @@ Automate parts inquiries and transactions.
 
 ### **Capabilities**
 
-* part identification  
-* availability check  
-* ordering flow  
+* part identification
+* availability check
+* ordering flow
 * staff handoff
 
 ### **Business Impact**
@@ -411,8 +411,8 @@ Tailors communication per customer.
 
 ### **Inputs**
 
-* history  
-* vehicle  
+* history
+* vehicle
 * behavior
 
 ### **Business Impact**
@@ -429,9 +429,9 @@ Manages communication across full ownership lifecycle.
 
 ### **Phases**
 
-* lead  
-* buyer  
-* service customer  
+* lead
+* buyer
+* service customer
 * repeat customer
 
 ### **Business Impact**
@@ -448,9 +448,9 @@ Shows exact ROI.
 
 ### **Metrics**
 
-* revenue per conversation  
-* recovered revenue  
-* conversion uplift  
+* revenue per conversation
+* recovered revenue
+* conversion uplift
 * advisor time saved
 
 ### **Business Impact**
@@ -479,10 +479,9 @@ Support dealer groups.
 
 ### **Capabilities**
 
-* centralized control  
+* centralized control
 * location-level customization
 
 ### **Business Impact**
 
 🔥 High for scaling
-
