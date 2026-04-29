@@ -18,6 +18,28 @@ class UserRepo:
             await self.db.scalar(select(User).where(User.auth0_sub == auth0_sub)),
         )
 
+    async def get_by_id(self, user_id: uuid.UUID) -> User | None:
+        return cast(User | None, await self.db.get(User, user_id))
+
+    async def update(
+        self,
+        user: User,
+        *,
+        email: str | None = None,
+        display_name: str | None = None,
+    ) -> User:
+        if email is not None:
+            user.email = email
+        if display_name is not None:
+            user.display_name = display_name
+        await self.db.commit()
+        await self.db.refresh(user)
+        return user
+
+    async def delete(self, user: User) -> None:
+        await self.db.delete(user)
+        await self.db.commit()
+
     async def create_with_org_membership(
         self,
         *,

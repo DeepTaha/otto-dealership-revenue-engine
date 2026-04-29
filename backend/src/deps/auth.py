@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.jwt import TokenPayload, bearer_scheme, decode_access_token
 from src.core.settings import get_settings
 from src.db import get_db
-from src.models import OrgMember, User
+from src.models import OrgMember, Organisation, User
 from src.repos.users import OrgMemberRepo, UserRepo
 
 
