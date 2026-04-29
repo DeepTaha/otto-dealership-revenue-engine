@@ -1,4 +1,5 @@
 from functools import lru_cache
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -21,7 +22,10 @@ class Settings(BaseSettings):
     AUTH0_ROLE_ID_EDITOR: str = Field(..., description="Auth0 role ID for editor")
     AUTH0_ROLE_ID_VIEWER: str = Field(..., description="Auth0 role ID for viewer")
 
-    INTERNAL_SYNC_SECRET: str = Field(..., description="Shared secret for Auth0 action /internal/sync")
+    INTERNAL_SYNC_SECRET: str = Field(
+        ...,
+        description="Shared secret for Auth0 action /internal/sync",
+    )
 
     ACCESS_TOKEN_TTL_SECONDS: int = 86400
 

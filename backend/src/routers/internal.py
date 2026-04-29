@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel
@@ -27,9 +27,12 @@ async def sync_profile(
     payload: SyncPayload,
     db: AsyncSession = Depends(get_db),
     x_internal_secret: str = Header(default="", alias="x-internal-secret"),
-):
+) -> dict[str, str]:
     if x_internal_secret != settings.INTERNAL_SYNC_SECRET:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid internal secret")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid internal secret",
+        )
 
     user = await db.scalar(select(User).where(User.auth0_sub == payload.sub))
     if not user:
@@ -40,6 +43,6 @@ async def sync_profile(
     user.avatar_url = payload.avatar_url
     if payload.email:
         user.email = payload.email
-    user.last_synced_at = datetime.now(timezone.utc)
+    user.last_synced_at = datetime.now(UTC)
     await db.commit()
     return {"status": "ok"}

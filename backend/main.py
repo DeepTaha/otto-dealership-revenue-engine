@@ -1,16 +1,17 @@
 from fastapi import FastAPI
-from src.voice import router as voice_router
-from src.messaging import router as messaging_router
 from src.booking import router as booking_router
-from src.reporting import router as reporting_router
 from src.core.settings import get_settings
+from src.messaging import router as messaging_router
+from src.reporting import router as reporting_router
 from src.routers.internal import router as internal_router
-from src.routers.users import configure_role_map, router as users_router
+from src.routers.users import configure_role_map
+from src.routers.users import router as users_router
+from src.voice import router as voice_router
 
 app = FastAPI(
     title="Customer Revenue Engine",
     description="AI communication platform for automotive dealerships in Poland",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 settings = get_settings()
@@ -28,10 +29,11 @@ app.include_router(reporting_router, prefix="/reporting", tags=["Reporting"])
 app.include_router(users_router, tags=["Users"])
 app.include_router(internal_router, tags=["Internal"])
 
+
 @app.get("/")
-def root():
+def root() -> dict[str, str]:
     return {
         "product": "Customer Revenue Engine",
         "version": "1.0.0",
-        "status": "running"
+        "status": "running",
     }

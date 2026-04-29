@@ -6,7 +6,7 @@ AI communication platform for automotive dealerships in Poland.
 
 ```
 .
-├── backend/   # FastAPI — API, business logic, AI orchestration
+├── backend/   # FastAPI — API, business logic, and external integrations
 ├── docs/      # Client requirements, internal solution notes, prototypes, and architecture context
 └── frontend/  # React + Vite — SPA, Auth0 login, invite management
 ```
@@ -23,8 +23,10 @@ Shared product and engineering context lives in [`docs/`](docs/). The docs are o
 ### Prerequisites
 
 - Git
-- Python 3.11+ and `pip`
+- Python 3.11+
+- [`uv`](https://docs.astral.sh/uv/) for backend virtualenv and dependency management
 - Node.js 20+ and `npm`
+- Docker Desktop or Docker Engine with Compose, if using Docker targets
 - PostgreSQL-compatible database URL for the backend
 - Auth0 tenant/application/API settings for invite-only auth
 
@@ -57,27 +59,50 @@ cp frontend/.env.example frontend/.env
 
 Do not commit `.env` files.
 
-### 3. Install backend dependencies
+### 3. Install backend dependencies with uv
 
-Using a virtual environment is recommended:
+The backend uses `uv` as the default installer. From `backend/`, `uv sync` creates `.venv` automatically if it does not exist, installs from `pyproject.toml` and `uv.lock`, and includes the default `dev` dependency group.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-cd backend && pip install -r requirements.txt && cd ..
+make backend-sync
+```
+
+Useful backend dependency commands:
+
+```bash
+# Add a runtime dependency
+cd backend && uv add package-name
+
+# Add a development-only dependency
+cd backend && uv add --dev package-name
+
+# Re-sync exactly from pyproject.toml / uv.lock
+make backend-sync
+
+# Update the lockfile
+make backend-lock
+
+# Export requirements.txt for compatibility with non-uv tooling
+make backend-export
+```
+
+Use `uv run ...` for backend commands so they execute inside the managed virtualenv:
+
+```bash
+cd backend && uv run pytest
+cd backend && uv run ruff check .
 ```
 
 ### 4. Install frontend dependencies
 
 ```bash
-cd frontend && npm install && cd ..
+make frontend-install
 ```
 
 ### 5. Install pre-commit hooks
 
 ```bash
-pip install pre-commit
-pre-commit install
+make hooks
 ```
 
 The root pre-commit config scopes checks by path:
@@ -89,7 +114,7 @@ The root pre-commit config scopes checks by path:
 You can run the hooks manually before pushing:
 
 ```bash
-pre-commit run --all-files
+cd backend && uv run pre-commit run --all-files --config ../.pre-commit-config.yaml
 ```
 
 ### 6. Run both servers
@@ -112,12 +137,35 @@ make dev-frontend
 ### 7. Useful checks
 
 ```bash
-# Backend tests, once tests are configured for your local environment
-cd backend && pytest
+# Backend
+make check-backend
 
-# Frontend lint/build
-cd frontend && npm run lint
-cd frontend && npm run build
+# Frontend
+make check-frontend
+
+# Everything
+make check
+```
+
+## Docker
+
+The local Docker stack includes Postgres, Redis, the FastAPI backend, and the Vite frontend.
+
+```bash
+# Build images
+make docker-build
+
+# Start the stack
+make docker-start
+
+# Follow logs
+make docker-logs
+
+# Stop containers
+make docker-stop
+
+# Stop containers and remove local volumes
+make docker-clean
 ```
 
 ## Auth0 invite-only architecture

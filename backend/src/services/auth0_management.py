@@ -1,4 +1,5 @@
 import secrets
+from typing import Any
 
 import httpx
 
@@ -28,7 +29,7 @@ class Auth0ManagementClient:
         response.raise_for_status()
         return response.json()["access_token"]
 
-    async def create_user(self, email: str, name: str) -> dict:
+    async def create_user(self, email: str, name: str) -> dict[str, Any]:
         token = await self._get_token()
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.post(

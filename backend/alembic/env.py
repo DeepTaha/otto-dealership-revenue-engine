@@ -2,7 +2,6 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
-
 from src.db import Base
 from src.models import Organisation, OrgMember, User  # noqa: F401
 
