@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { Navigate } from 'react-router-dom'
 import { useApi } from '../hooks/useApi'
+import { usePermissions } from '../hooks/usePermissions'
 
 type Role = 'admin' | 'editor' | 'viewer'
 
@@ -15,9 +17,23 @@ const orgSlug = import.meta.env.VITE_ORG_SLUG ?? 'default'
 
 export default function Users() {
   const { request } = useApi()
+  const { permissions, isLoading: permsLoading } = usePermissions()
+  const canInvite = permissions.includes('users:invite')
   const [form, setForm] = useState<InviteForm>({ email: '', display_name: '', role: 'viewer' })
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState('')
+
+  if (permsLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center text-sm text-gray-500">
+        <span className="mr-2 inline-block h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-brand-500" />
+        Loading…
+      </div>
+    )
+  }
+  if (!canInvite) {
+    return <Navigate to="/user" replace />
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -37,7 +53,7 @@ export default function Users() {
   }
 
   return (
-    <div className="max-w-xl">
+    <div>
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900">Invite User</h1>
         <p className="mt-1 text-sm text-gray-500">
