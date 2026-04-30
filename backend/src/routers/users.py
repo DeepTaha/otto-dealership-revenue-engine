@@ -4,22 +4,23 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db import get_db
 from src.deps.auth import require_org_role
-from src.repos.users import UserRepo
-from src.schemas.users import CreateUserRequest, CreateUserResponse, UserRole
-from src.services.users import UserInvitationError, UserInvitationService
 from src.models import OrgMember, User
+from src.repos.users import UserRepo
+from src.schemas.users import CreateUserResponse, UserRole
 from src.services.auth0_management import (
     Auth0ConflictError,
     Auth0Error,
     Auth0ManagementClient,
+    Auth0NotFoundError,
     get_auth0_client,
 )
+from src.services.users import UserInvitationService, UserService
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -32,6 +33,20 @@ class CreateUserRequest(BaseModel):
     display_name: str
     role: Role
 
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
+
+    @field_validator("display_name", mode="before")
+    @classmethod
+    def strip_display_name(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip()
+        return v
+
 
 class InviteResponse(BaseModel):
     status: Literal["invited"] = "invited"
@@ -41,8 +56,24 @@ class InviteResponse(BaseModel):
     password_email_sent: bool
 
 
-class UpdateMemberRoleRequest(BaseModel):
-    role: Role
+class UpdateUserRequest(BaseModel):
+    role: Role | None = None
+    display_name: str | None = None
+    email: EmailStr | None = None
+    avatar_url: str | None = None
+    is_active: bool | None = None
+
+
+class UpdateUserProfileRequest(BaseModel):
+    email: EmailStr | None = None
+    display_name: str | None = None
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
 
 
 class MemberResponse(BaseModel):
@@ -101,11 +132,7 @@ async def _rollback_auth0_user(
     reason: str,
     original_error: Exception,
 ) -> bool:
-    """Best-effort cleanup of an orphaned Auth0 user when a later phase fails.
-
-    Returns True if the Auth0 user was deleted, False if cleanup itself failed
-    (in which case the orphan is logged at CRITICAL with all context for ops).
-    """
+    """Best-effort cleanup of an orphaned Auth0 user when a later phase fails."""
     try:
         await auth0.delete_user(auth0_sub)
         logger.info(
@@ -139,15 +166,17 @@ async def create_user(
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
-) -> CreateUserResponse:
-    service = UserInvitationService(repo=UserRepo(db), auth0=auth0, role_ids=AUTH0_ROLE_IDS)
-):
+) -> InviteResponse:
     role_id = AUTH0_ROLE_IDS[body.role]
 
-    # Phase 1 — create the Auth0 user. If this fails, nothing was created.
+    if await UserRepo(db).get_by_email(body.email):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="User with this email already exists",
+        )
+
+    # Phase 1 — create the Auth0 user
     try:
-        return await service.invite_user(body=body, member=member)
-    except UserInvitationError as exc:
         auth0_user = await auth0.create_user(email=body.email, name=body.display_name)
     except Auth0ConflictError as exc:
         raise HTTPException(
@@ -162,7 +191,7 @@ async def create_user(
 
     auth0_sub: str = auth0_user["user_id"]
 
-    # Phase 2 — assign the Auth0 role. On failure, roll back the Auth0 user.
+    # Phase 2 — assign the Auth0 role
     try:
         await auth0.assign_role(auth0_sub, role_id)
     except Auth0Error as exc:
@@ -172,9 +201,7 @@ async def create_user(
             detail += f" (orphaned auth0_sub={auth0_sub} — manual cleanup required)"
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=detail) from exc
 
-    # Phase 3 — atomic DB write. The dep that resolved `member` already
-    # autobegan a transaction on this session, so flush+commit (not begin())
-    # is the correct primitive here. Both INSERTs land in the same transaction.
+    # Phase 3 — atomic DB write
     try:
         user = User(
             auth0_sub=auth0_sub,
@@ -201,8 +228,7 @@ async def create_user(
             detail += f" (orphaned auth0_sub={auth0_sub} — manual cleanup required)"
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=detail) from exc
 
-    # Phase 4 — send password-setup email. Non-fatal: a successful invite that
-    # just needs an email resend is better than rolling back a working account.
+    # Phase 4 — send password-setup email (non-fatal)
     password_email_sent = True
     try:
         await auth0.send_password_setup_email(auth0_sub)
@@ -240,66 +266,181 @@ async def list_org_members(
     return [_to_member_response(user, om) for user, om in rows]
 
 
-@router.patch("/orgs/{org_slug}/users/{user_id}", response_model=MemberResponse)
-async def update_member_role(
+@router.put("/orgs/{org_slug}/users/{user_id}", response_model=MemberResponse)
+async def update_user_profile(
     user_id: uuid.UUID,
-    body: UpdateMemberRoleRequest,
+    body: UpdateUserProfileRequest,
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
+    auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ):
-    target = await db.scalar(
+    target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == member.org_id,
             OrgMember.user_id == user_id,
         )
     )
-    if not target:
+    if not target_member:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Member not found in this organisation",
         )
 
-    if target.role == body.role:
-        user = await db.get(User, user_id)
-        return _to_member_response(user, target)
-
-    if target.role == "admin" and body.role != "admin":
-        if await _count_admins(db, member.org_id) <= 1:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Cannot demote the last admin of this organisation",
-            )
-
-    target.role = body.role
-    await db.commit()
     user = await db.get(User, user_id)
-    return _to_member_response(user, target)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    service = UserService(repo=UserRepo(db), auth0=auth0)
+    try:
+        updated_user = await service.update_user(
+            user,
+            email=str(body.email) if body.email is not None else None,
+            display_name=body.display_name,
+        )
+    except Auth0NotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Auth0 user not found: {exc}",
+        ) from exc
+    except Auth0Error as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Auth0 update failed: {exc}",
+        ) from exc
+
+    return _to_member_response(updated_user, target_member)
+
+
+@router.patch("/orgs/{org_slug}/users/{user_id}", response_model=MemberResponse)
+async def update_user(
+    user_id: uuid.UUID,
+    body: UpdateUserRequest,
+    member: OrgMember = Depends(require_org_role("admin")),
+    db: AsyncSession = Depends(get_db),
+    auth0: Auth0ManagementClient = Depends(get_auth0_client),
+):
+    target_member = await db.scalar(
+        select(OrgMember).where(
+            OrgMember.org_id == member.org_id,
+            OrgMember.user_id == user_id,
+        )
+    )
+    if not target_member:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Member not found in this organisation",
+        )
+
+    user = await db.get(User, user_id)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    # Track what needs updating
+    needs_db_update = False
+    needs_auth0_update = False
+    
+    # Update role if provided (local DB only)
+    if body.role is not None and target_member.role != body.role:
+        if target_member.role == "admin" and body.role != "admin":
+            if await _count_admins(db, member.org_id) <= 1:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Cannot demote the last admin of this organisation",
+                )
+        target_member.role = body.role
+        needs_db_update = True
+    
+    # Update user profile fields (both Auth0 and local DB)
+    auth0_email = None
+    auth0_name = None
+    
+    if body.display_name is not None and user.display_name != body.display_name:
+        user.display_name = body.display_name
+        auth0_name = body.display_name
+        needs_db_update = True
+        needs_auth0_update = True
+    
+    if body.email is not None and user.email != body.email:
+        user.email = body.email
+        auth0_email = body.email
+        needs_db_update = True
+        needs_auth0_update = True
+    
+    if body.avatar_url is not None and user.avatar_url != body.avatar_url:
+        user.avatar_url = body.avatar_url
+        needs_db_update = True
+    
+    if body.is_active is not None and user.is_active != body.is_active:
+        user.is_active = body.is_active
+        needs_db_update = True
+    
+    # Update Auth0 first if needed
+    if needs_auth0_update:
+        try:
+            await auth0.update_user(
+                user.auth0_sub,
+                email=auth0_email,
+                name=auth0_name,
+            )
+        except Auth0NotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Auth0 user not found: {exc}",
+            ) from exc
+        except Auth0Error as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Auth0 update failed: {exc}",
+            ) from exc
+    
+    # Update local database if needed
+    if needs_db_update:
+        await db.commit()
+        await db.refresh(user)
+        await db.refresh(target_member)
+    
+    return _to_member_response(user, target_member)
 
 
 @router.delete("/orgs/{org_slug}/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def remove_org_member(
+async def delete_user(
     user_id: uuid.UUID,
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
+    auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ):
-    target = await db.scalar(
+    target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == member.org_id,
             OrgMember.user_id == user_id,
         )
     )
-    if not target:
+    if not target_member:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Member not found in this organisation",
         )
 
-    if target.role == "admin" and await _count_admins(db, member.org_id) <= 1:
+    if target_member.role == "admin" and await _count_admins(db, member.org_id) <= 1:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Cannot remove the last admin of this organisation",
         )
 
-    await db.delete(target)
-    await db.commit()
+    user = await db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    service = UserService(repo=UserRepo(db), auth0=auth0)
+    try:
+        await service.delete_user(user)
+    except Auth0Error as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Auth0 deletion failed: {exc}",
+        ) from exc
+
     return Response(status_code=status.HTTP_204_NO_CONTENT)

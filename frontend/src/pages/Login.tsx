@@ -11,7 +11,7 @@ export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
 
-  const returnTo = (location.state as LoginLocationState | null)?.from ?? '/dashboard'
+  const returnTo = (location.state as LoginLocationState | null)?.from ?? '/'
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
@@ -44,7 +44,7 @@ export default function Login() {
 
         <button
           onClick={handleLogin}
-          className="w-full rounded-lg bg-brand-500 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2"
+          className="w-full rounded-lg bg-brand-500 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2:ring-offset-gray-900"
         >
           Sign in with email & password
         </button>

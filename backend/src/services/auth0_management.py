@@ -129,26 +129,6 @@ class Auth0ManagementClient:
                 status_code=401,
                 body=_safe_json(response),
             )
-        response.raise_for_status()
-        return cast(str, response.json()["access_token"])
-
-    async def create_user(self, email: str, name: str) -> dict[str, Any]:
-        token = await self._get_token()
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            response = await client.post(
-                f"https://{self.domain}/api/v2/users",
-                headers={"Authorization": f"Bearer {token}"},
-                json={
-                    "email": email,
-                    "name": name,
-                    "connection": settings.AUTH0_DB_CONNECTION,
-                    "password": secrets.token_urlsafe(24),
-                    "email_verified": False,
-                    "verify_email": True,
-                },
-            )
-        response.raise_for_status()
-        return cast(dict[str, Any], response.json())
         if response.status_code == 404:
             raise Auth0NotFoundError(
                 f"Auth0 resource not found: {method} {path}",
@@ -167,10 +147,9 @@ class Auth0ManagementClient:
                 status_code=response.status_code,
                 body=_safe_json(response),
             )
-
         return response
 
-    async def create_user(self, email: str, name: str) -> dict:
+    async def create_user(self, email: str, name: str) -> dict[str, Any]:
         response = await self._request(
             "POST",
             "/api/v2/users",
@@ -208,6 +187,19 @@ class Auth0ManagementClient:
 
     async def delete_user(self, auth0_sub: str) -> None:
         await self._request("DELETE", f"/api/v2/users/{auth0_sub}")
+
+    async def update_user(
+        self, auth0_sub: str, *, email: str | None = None, name: str | None = None
+    ) -> None:
+        payload: dict[str, Any] = {}
+        if email is not None:
+            payload["email"] = email
+            payload["email_verified"] = False
+        if name is not None:
+            payload["name"] = name
+        if not payload:
+            return
+        await self._request("PATCH", f"/api/v2/users/{auth0_sub}", json=payload)
 
 
 def _safe_json(response: httpx.Response) -> Any:
