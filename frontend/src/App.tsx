@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth0 } from '@auth0/auth0-react'
 import Layout from './components/Layout'
+import OrgGate from './components/OrgGate'
 import ProtectedRoute from './components/ProtectedRoute'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
@@ -42,7 +43,9 @@ function App() {
         path="/"
         element={
           <ProtectedRoute>
-            <Layout />
+            <OrgGate>
+              <Layout />
+            </OrgGate>
           </ProtectedRoute>
         }
       >
