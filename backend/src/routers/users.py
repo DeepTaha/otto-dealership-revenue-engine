@@ -317,14 +317,15 @@ async def update_user(
     body: UpdateUserRequest,
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
+    auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ):
-    target = await db.scalar(
+    target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == member.org_id,
             OrgMember.user_id == user_id,
         )
     )
-    if not target:
+    if not target_member:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Member not found in this organisation",
@@ -337,43 +338,71 @@ async def update_user(
             detail="User not found",
         )
 
-    # Check if anything actually needs to be updated
-    needs_update = False
+    # Track what needs updating
+    needs_db_update = False
+    needs_auth0_update = False
     
-    # Update role if provided
-    if body.role is not None and target.role != body.role:
-        if target.role == "admin" and body.role != "admin":
+    # Update role if provided (local DB only)
+    if body.role is not None and target_member.role != body.role:
+        if target_member.role == "admin" and body.role != "admin":
             if await _count_admins(db, member.org_id) <= 1:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail="Cannot demote the last admin of this organisation",
                 )
-        target.role = body.role
-        needs_update = True
+        target_member.role = body.role
+        needs_db_update = True
     
-    # Update user profile fields if provided
+    # Update user profile fields (both Auth0 and local DB)
+    auth0_email = None
+    auth0_name = None
+    
     if body.display_name is not None and user.display_name != body.display_name:
         user.display_name = body.display_name
-        needs_update = True
+        auth0_name = body.display_name
+        needs_db_update = True
+        needs_auth0_update = True
     
     if body.email is not None and user.email != body.email:
         user.email = body.email
-        needs_update = True
+        auth0_email = body.email
+        needs_db_update = True
+        needs_auth0_update = True
     
     if body.avatar_url is not None and user.avatar_url != body.avatar_url:
         user.avatar_url = body.avatar_url
-        needs_update = True
+        needs_db_update = True
     
     if body.is_active is not None and user.is_active != body.is_active:
         user.is_active = body.is_active
-        needs_update = True
+        needs_db_update = True
     
-    if needs_update:
+    # Update Auth0 first if needed
+    if needs_auth0_update:
+        try:
+            await auth0.update_user(
+                user.auth0_sub,
+                email=auth0_email,
+                name=auth0_name,
+            )
+        except Auth0NotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Auth0 user not found: {exc}",
+            ) from exc
+        except Auth0Error as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Auth0 update failed: {exc}",
+            ) from exc
+    
+    # Update local database if needed
+    if needs_db_update:
         await db.commit()
         await db.refresh(user)
-        await db.refresh(target)
+        await db.refresh(target_member)
     
-    return _to_member_response(user, target)
+    return _to_member_response(user, target_member)
 
 
 @router.delete("/orgs/{org_slug}/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
