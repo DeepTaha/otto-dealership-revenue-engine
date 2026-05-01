@@ -103,11 +103,7 @@ class JwksClient:
     async def _get_keys(self) -> dict[str, Any]:
         """Get keys with fallback to stale cache (legacy method)."""
         now = datetime.now(UTC)
-        if (
-            self._cached is not None
-            and self._expires_at is not None
-            and now < self._expires_at
-        ):
+        if self._cached is not None and self._expires_at is not None and now < self._expires_at:
             return self._cached
 
         try:
@@ -145,7 +141,7 @@ class JwksClient:
                 async with httpx.AsyncClient(timeout=JWKS_FETCH_TIMEOUT_SECONDS) as client:
                     response = await client.get(self._jwks_url)
                 response.raise_for_status()
-                keys = response.json()
+                keys = cast(dict[str, Any], response.json())
                 if "keys" not in keys:
                     raise ValueError("JWKS response missing 'keys' array")
                 self._cached = keys

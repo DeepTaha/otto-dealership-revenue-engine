@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.jwt import TokenPayload
 from src.db import get_db
 from src.deps.auth import (
     Principal,
@@ -17,7 +18,7 @@ from src.deps.auth import (
     require_org_role,
     require_permission,
 )
-from src.models import OrgMember, Organisation, User
+from src.models import Organisation, OrgMember, User
 
 router = APIRouter()
 
@@ -69,9 +70,9 @@ def _to_response(org: Organisation, role: str | None = None) -> OrganisationResp
 async def create_organisation(
     body: OrganisationCreate,
     user: User = Depends(get_current_user),
-    _perm=Depends(require_permission("create:orgs")),
+    _perm: TokenPayload = Depends(require_permission("create:orgs")),
     db: AsyncSession = Depends(get_db),
-):
+) -> OrganisationResponse:
     org = Organisation(name=body.name, slug=body.slug, created_by=user.id)
     db.add(org)
     try:
@@ -100,7 +101,7 @@ async def create_organisation(
 async def list_organisations(
     principal: Principal = Depends(get_principal),
     db: AsyncSession = Depends(get_db),
-):
+) -> list[OrganisationResponse]:
     """List organisations.
 
     User token → orgs the user is a member of (with their role).
@@ -134,8 +135,13 @@ async def list_organisations(
 async def get_organisation(
     member: OrgMember = Depends(require_org_role("admin", "editor", "viewer")),
     db: AsyncSession = Depends(get_db),
-):
+) -> OrganisationResponse:
     org = await db.get(Organisation, member.org_id)
+    if org is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organisation not found",
+        )
     return _to_response(org, role=member.role)
 
 
@@ -144,8 +150,13 @@ async def update_organisation(
     body: OrganisationUpdate,
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
-):
+) -> OrganisationResponse:
     org = await db.get(Organisation, member.org_id)
+    if org is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organisation not found",
+        )
     if body.name is not None:
         org.name = body.name
     if body.is_active is not None:

@@ -148,6 +148,32 @@ make check
 
 The local Docker stack includes Postgres, Redis, the FastAPI backend, and the Vite frontend.
 
+Docker Compose needs the database variables while parsing `docker-compose.yml`, before
+service-level `env_file` entries are loaded. The Makefile handles this by running Compose
+with `--env-file backend/.env`.
+
+Before starting Docker, create the backend and frontend env files:
+
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+For Docker, keep these database values in `backend/.env`:
+
+```dotenv
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_DB=otto_revenue_engine
+DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/otto_revenue_engine
+```
+
+If you run Compose directly instead of using `make`, pass the backend env file explicitly:
+
+```bash
+docker compose --env-file backend/.env up --build
+```
+
 ```bash
 # Build images
 make docker-build

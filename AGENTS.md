@@ -19,6 +19,7 @@ Use conventional commit prefixes when committing: `feat:`, `fix:`, `chore:`, `do
 - Put business workflows in `backend/src/services/`.
 - Put database access in `backend/src/repos/`.
 - Put Pydantic request and response schemas in `backend/src/schemas/`.
+- Keep backend database code async-first. Use SQLAlchemy async engines/sessions and `asyncpg` URLs, including Alembic migration configuration; do not introduce synchronous database drivers or sync SQLAlchemy engines unless explicitly approved for a narrow exception.
 - Python code, SQLAlchemy models, and Pydantic schema fields use `snake_case` internally.
 - Public API JSON exchanged with the frontend uses `camelCase`. New request/response schemas must translate frontend `camelCase` payloads to Python `snake_case`, and serialize Python `snake_case` fields back to frontend `camelCase`.
 - Do not create `backend/src/ai/` or store AI prompt text in the repo for now.

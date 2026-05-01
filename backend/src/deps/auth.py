@@ -1,11 +1,9 @@
 from collections.abc import Awaitable, Callable
-
-from fastapi.security import HTTPAuthorizationCredentials
-from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Union
+from typing import cast
 
 from fastapi import Depends, HTTPException, Path, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,8 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.jwt import TokenPayload, bearer_scheme, decode_access_token
 from src.core.settings import get_settings
 from src.db import get_db
-from src.models import OrgMember, Organisation, User
-from src.repos.users import OrgMemberRepo, UserRepo
+from src.models import Organisation, OrgMember, User
 
 
 @dataclass(frozen=True)
@@ -31,10 +28,12 @@ class ServiceIdentity:
     type: str = "service"
 
 
-Principal = Union[User, ServiceIdentity]
+Principal = User | ServiceIdentity
 
 
-async def get_token_payload(credentials=Depends(bearer_scheme)) -> TokenPayload:
+async def get_token_payload(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+) -> TokenPayload:
     return await decode_access_token(credentials)
 
 
@@ -70,9 +69,7 @@ async def _maybe_autocreate_user(payload: TokenPayload, db: AsyncSession) -> Use
 
     # Auth0 namespaces custom claims; access tokens commonly omit `email`
     # unless the API is configured to include it. Fall back to a namespaced claim.
-    email = payload.raw.get("email") or payload.raw.get(
-        f"https://{settings.AUTH0_DOMAIN}/email"
-    )
+    email = payload.raw.get("email") or payload.raw.get(f"https://{settings.AUTH0_DOMAIN}/email")
     if not email:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -90,12 +87,13 @@ async def _maybe_autocreate_user(payload: TokenPayload, db: AsyncSession) -> Use
     except IntegrityError:
         # Race: another concurrent request inserted the same auth0_sub/email.
         await db.rollback()
-        user = await db.scalar(select(User).where(User.auth0_sub == payload.sub))
-        if user is None:
+        existing_user = await db.scalar(select(User).where(User.auth0_sub == payload.sub))
+        if existing_user is None:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="User auto-provisioning race: record missing after rollback",
             ) from None
+        user = existing_user
     else:
         await db.refresh(user)
     return user
@@ -118,7 +116,7 @@ async def get_current_user(
     return principal
 
 
-def require_permission(permission: str) -> Callable:
+def require_permission(permission: str) -> Callable[..., Awaitable[TokenPayload]]:
     """Authorize on either Auth0 RBAC `permissions` (user) or OAuth `scope` (M2M)."""
 
     async def guard(payload: TokenPayload = Depends(get_token_payload)) -> TokenPayload:
@@ -133,7 +131,7 @@ def require_permission(permission: str) -> Callable:
     return guard
 
 
-def require_org_role(*allowed_roles: str) -> Callable:
+def require_org_role(*allowed_roles: str) -> Callable[..., Awaitable[OrgMember]]:
     """Org-membership check. User-only by design — M2M tokens have no org membership."""
 
     async def guard(
@@ -149,15 +147,20 @@ def require_org_role(*allowed_roles: str) -> Callable:
             )
         ).first()
         if not row:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a member of this organisation")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Not a member of this organisation",
+            )
         member, org_is_active = row
         if not org_is_active:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Organisation is disabled")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="Organisation is disabled"
+            )
         if member.role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Requires role: {', '.join(allowed_roles)}",
             )
-        return member
+        return cast(OrgMember, member)
 
     return guard

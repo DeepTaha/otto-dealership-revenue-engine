@@ -59,5 +59,6 @@ Configure the following in `.env`:
 Run:
 
 ```bash
-alembic upgrade head
+cd backend
+uv run alembic upgrade head
 ```

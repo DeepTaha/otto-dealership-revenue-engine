@@ -1,7 +1,7 @@
 UV ?= uv
-DOCKER_COMPOSE ?= docker compose
+DOCKER_COMPOSE ?= docker compose --env-file backend/.env
 
-.PHONY: help setup backend-sync backend-lock frontend-install hooks dev dev-backend dev-frontend test-backend lint-backend format-backend type-backend check-backend check-frontend check docker-build docker-start docker-stop docker-logs docker-clean
+.PHONY: help setup backend-sync backend-lock frontend-install hooks dev dev-backend dev-frontend migrate migrate-backend test-backend lint-backend format-backend type-backend check-backend check-frontend check docker-build docker-start docker-stop docker-logs docker-clean
 
 help:
 	@echo "Available targets:"
@@ -9,6 +9,7 @@ help:
 	@echo "  backend-sync      Create/sync backend .venv with uv"
 	@echo "  backend-lock      Update backend uv.lock"
 	@echo "  run               Run backend and frontend locally"
+	@echo "  migrate           Run backend database migrations"
 	@echo "  check             Run backend and frontend checks"
 	@echo "  docker-build      Build local Docker images"
 	@echo "  docker-start      Start local Docker Compose stack"
@@ -39,6 +40,11 @@ run-backend:
 
 run-frontend:
 	cd frontend && npm run dev
+
+migrate: migrate-backend
+
+migrate-backend:
+	cd backend && $(UV) run alembic upgrade head
 
 test-backend:
 	cd backend && $(UV) run pytest
