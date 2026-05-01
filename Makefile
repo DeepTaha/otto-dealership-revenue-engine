@@ -1,15 +1,14 @@
 UV ?= uv
 DOCKER_COMPOSE ?= docker compose
 
-.PHONY: help setup backend-sync backend-lock backend-export frontend-install hooks dev dev-backend dev-frontend test-backend lint-backend format-backend type-backend check-backend check-frontend check docker-build docker-start docker-stop docker-logs docker-clean
+.PHONY: help setup backend-sync backend-lock frontend-install hooks dev dev-backend dev-frontend test-backend lint-backend format-backend type-backend check-backend check-frontend check docker-build docker-start docker-stop docker-logs docker-clean
 
 help:
 	@echo "Available targets:"
 	@echo "  setup             Install backend/frontend dependencies"
 	@echo "  backend-sync      Create/sync backend .venv with uv"
 	@echo "  backend-lock      Update backend uv.lock"
-	@echo "  backend-export    Export backend requirements.txt from uv"
-	@echo "  dev               Run backend and frontend locally"
+	@echo "  run               Run backend and frontend locally"
 	@echo "  check             Run backend and frontend checks"
 	@echo "  docker-build      Build local Docker images"
 	@echo "  docker-start      Start local Docker Compose stack"
@@ -23,25 +22,22 @@ backend-sync:
 backend-lock:
 	cd backend && $(UV) lock
 
-backend-export:
-	cd backend && $(UV) export --format requirements.txt --output-file requirements.txt
-
 frontend-install:
 	cd frontend && npm install
 
 hooks:
 	cd backend && $(UV) run pre-commit install --config ../.pre-commit-config.yaml
 
-dev:
+run:
 	@trap 'kill 0' SIGINT; \
 	(cd backend && $(UV) run uvicorn main:app --reload --port 8000) & \
 	(cd frontend && npm run dev) & \
 	wait
 
-dev-backend:
+run-backend:
 	cd backend && $(UV) run uvicorn main:app --reload --port 8000
 
-dev-frontend:
+run-frontend:
 	cd frontend && npm run dev
 
 test-backend:

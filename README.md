@@ -79,11 +79,8 @@ cd backend && uv add --dev package-name
 # Re-sync exactly from pyproject.toml / uv.lock
 make backend-sync
 
-# Update the lockfile
+# Update the lockfile (also commit uv.lock)
 make backend-lock
-
-# Export requirements.txt for compatibility with non-uv tooling
-make backend-export
 ```
 
 Use `uv run ...` for backend commands so they execute inside the managed virtualenv:
