@@ -107,6 +107,7 @@ The root pre-commit config scopes checks by path:
 - Python formatting/linting runs for `backend/**/*.py`
 - Frontend linting runs for `frontend/**`
 - Lightweight file hygiene checks run across the repo
+- GitGuardian secret scanning runs through `ggshield`
 
 You can run the hooks manually before pushing:
 
