@@ -5,7 +5,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     APP_ENV: str = "development"
     DATABASE_URL: str = Field(..., description="Async SQLAlchemy database URL")
@@ -18,18 +22,41 @@ class Settings(BaseSettings):
     AUTH0_MGMT_CLIENT_SECRET: str = Field(..., description="Auth0 M2M client secret")
     AUTH0_DB_CONNECTION: str = "Username-Password-Authentication"
 
-    AUTH0_ROLE_ADMIN: str = Field(..., min_length=1, description="Auth0 role ID for admin (rol_xxx)")
-    AUTH0_ROLE_EDITOR: str = Field(..., min_length=1, description="Auth0 role ID for editor (rol_xxx)")
-    AUTH0_ROLE_VIEWER: str = Field(..., min_length=1, description="Auth0 role ID for viewer (rol_xxx)")
+    AUTH0_ROLE_ADMIN: str = Field(
+        ...,
+        min_length=1,
+        description="Auth0 role ID for admin (rol_xxx)",
+    )
+    AUTH0_ROLE_EDITOR: str = Field(
+        ...,
+        min_length=1,
+        description="Auth0 role ID for editor (rol_xxx)",
+    )
+    AUTH0_ROLE_VIEWER: str = Field(
+        ...,
+        min_length=1,
+        description="Auth0 role ID for viewer (rol_xxx)",
+    )
 
     INTERNAL_SYNC_SECRET: str = Field(
         ...,
         description="Shared secret for Auth0 action /internal/sync",
     )
+    RETELL_API_KEY: str = Field(
+        default="",
+        description="Retell API key used for API calls and webhook signature verification",
+    )
+    RETELL_SIGNATURE_TOLERANCE_SECONDS: int = Field(
+        default=300,
+        description="Allowed Retell webhook signature clock skew in seconds",
+    )
 
     AUTH0_AUTOCREATE_USERS: bool = Field(
         default=False,
-        description="If true, get_principal auto-provisions a User row on first login when the token has an email claim. If false, missing users yield 404.",
+        description=(
+            "If true, get_principal auto-provisions a User row on first login when the "
+            "token has an email claim. If false, missing users yield 404."
+        ),
     )
 
     ACCESS_TOKEN_TTL_SECONDS: int = 86400

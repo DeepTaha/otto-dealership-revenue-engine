@@ -26,8 +26,12 @@ os.environ.setdefault("AUTH0_MGMT_CLIENT_SECRET", "test_client_secret")
 os.environ.setdefault("AUTH0_ROLE_ID_ADMIN", "rol_admin")
 os.environ.setdefault("AUTH0_ROLE_ID_EDITOR", "rol_editor")
 os.environ.setdefault("AUTH0_ROLE_ID_VIEWER", "rol_viewer")
+os.environ.setdefault("AUTH0_ROLE_ADMIN", "rol_admin")
+os.environ.setdefault("AUTH0_ROLE_EDITOR", "rol_editor")
+os.environ.setdefault("AUTH0_ROLE_VIEWER", "rol_viewer")
 os.environ.setdefault("INTERNAL_SYNC_SECRET", "test-internal-secret")
 os.environ.setdefault("CORS_ALLOWED_ORIGINS", "http://localhost:3000")
+os.environ.setdefault("RETELL_API_KEY", "test-retell-key")
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
