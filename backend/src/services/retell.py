@@ -22,6 +22,7 @@ from src.schemas.retell import (
     RetellCallEventWebhook,
     RetellCustomerContextResponse,
     RetellFunctionRequest,
+    RetellInboundCallResponse,
     RetellInboundResponse,
     RetellVehicleContext,
 )
@@ -177,10 +178,10 @@ class RetellService:
         await self.calls.commit()
 
         return RetellInboundResponse(
-            call_inbound={
-                "dynamic_variables": dynamic_variables,
-                "metadata": metadata,
-            }
+            call_inbound=RetellInboundCallResponse(
+                dynamic_variables=dynamic_variables,
+                metadata=metadata,
+            )
         )
 
     async def process_call_event(self, payload: RetellCallEventWebhook) -> None:
