@@ -12,7 +12,6 @@ from src.db import get_db
 from src.deps.auth import require_org_role
 from src.models import OrgMember, User
 from src.repos.users import UserRepo
-from src.schemas.users import CreateUserResponse, UserRole
 from src.services.auth0_management import (
     Auth0ConflictError,
     Auth0Error,
@@ -20,7 +19,7 @@ from src.services.auth0_management import (
     Auth0NotFoundError,
     get_auth0_client,
 )
-from src.services.users import UserInvitationService, UserService
+from src.services.users import UserService
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -116,7 +115,9 @@ AUTH0_ROLE_IDS: dict[str, str] = {}
 
 
 def configure_role_map(admin: str, editor: str, viewer: str) -> None:
-    missing = [name for name, val in (("admin", admin), ("editor", editor), ("viewer", viewer)) if not val]
+    missing = [
+        name for name, val in (("admin", admin), ("editor", editor), ("viewer", viewer)) if not val
+    ]
     if missing:
         raise RuntimeError(f"Auth0 role IDs not configured for: {', '.join(missing)}")
     AUTH0_ROLE_IDS["admin"] = admin
@@ -195,7 +196,9 @@ async def create_user(
     try:
         await auth0.assign_role(auth0_sub, role_id)
     except Auth0Error as exc:
-        cleaned = await _rollback_auth0_user(auth0, auth0_sub, body.email, "assign_role failed", exc)
+        cleaned = await _rollback_auth0_user(
+            auth0, auth0_sub, body.email, "assign_role failed", exc
+        )
         detail = f"Auth0 role assignment failed: {exc}"
         if not cleaned:
             detail += f" (orphaned auth0_sub={auth0_sub} — manual cleanup required)"
@@ -226,7 +229,9 @@ async def create_user(
         detail = f"User creation failed during DB write: {exc}"
         if not cleaned:
             detail += f" (orphaned auth0_sub={auth0_sub} — manual cleanup required)"
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=detail) from exc
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=detail
+        ) from exc
 
     # Phase 4 — send password-setup email (non-fatal)
     password_email_sent = True
@@ -254,7 +259,7 @@ async def create_user(
 async def list_org_members(
     member: OrgMember = Depends(require_org_role("admin", "editor", "viewer")),
     db: AsyncSession = Depends(get_db),
-):
+) -> list[MemberResponse]:
     rows = (
         await db.execute(
             select(User, OrgMember)
@@ -273,7 +278,7 @@ async def update_user_profile(
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
-):
+) -> MemberResponse:
     target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == member.org_id,
@@ -318,7 +323,7 @@ async def update_user(
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
-):
+) -> MemberResponse:
     target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == member.org_id,
@@ -341,42 +346,45 @@ async def update_user(
     # Track what needs updating
     needs_db_update = False
     needs_auth0_update = False
-    
+
     # Update role if provided (local DB only)
     if body.role is not None and target_member.role != body.role:
-        if target_member.role == "admin" and body.role != "admin":
-            if await _count_admins(db, member.org_id) <= 1:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Cannot demote the last admin of this organisation",
-                )
+        if (
+            target_member.role == "admin"
+            and body.role != "admin"
+            and await _count_admins(db, member.org_id) <= 1
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot demote the last admin of this organisation",
+            )
         target_member.role = body.role
         needs_db_update = True
-    
+
     # Update user profile fields (both Auth0 and local DB)
     auth0_email = None
     auth0_name = None
-    
+
     if body.display_name is not None and user.display_name != body.display_name:
         user.display_name = body.display_name
         auth0_name = body.display_name
         needs_db_update = True
         needs_auth0_update = True
-    
+
     if body.email is not None and user.email != body.email:
         user.email = body.email
         auth0_email = body.email
         needs_db_update = True
         needs_auth0_update = True
-    
+
     if body.avatar_url is not None and user.avatar_url != body.avatar_url:
         user.avatar_url = body.avatar_url
         needs_db_update = True
-    
+
     if body.is_active is not None and user.is_active != body.is_active:
         user.is_active = body.is_active
         needs_db_update = True
-    
+
     # Update Auth0 first if needed
     if needs_auth0_update:
         try:
@@ -395,13 +403,13 @@ async def update_user(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=f"Auth0 update failed: {exc}",
             ) from exc
-    
+
     # Update local database if needed
     if needs_db_update:
         await db.commit()
         await db.refresh(user)
         await db.refresh(target_member)
-    
+
     return _to_member_response(user, target_member)
 
 
@@ -411,7 +419,7 @@ async def delete_user(
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
-):
+) -> Response:
     target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == member.org_id,
