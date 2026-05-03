@@ -6,8 +6,6 @@ from src.core.settings import Settings, get_settings
 from src.db import get_db
 from src.schemas.retell import (
     RetellCallEventWebhook,
-    RetellCustomerContextResponse,
-    RetellFunctionRequest,
     RetellInboundResponse,
     RetellInboundWebhook,
 )
@@ -18,10 +16,8 @@ from src.services.retell import (
 )
 
 router = APIRouter(prefix="/retell")
-RetellWebhookSchema = (
-    type[RetellInboundWebhook] | type[RetellCallEventWebhook] | type[RetellFunctionRequest]
-)
-RetellWebhookBody = RetellInboundWebhook | RetellCallEventWebhook | RetellFunctionRequest
+RetellWebhookSchema = type[RetellInboundWebhook] | type[RetellCallEventWebhook]
+RetellWebhookBody = RetellInboundWebhook | RetellCallEventWebhook
 
 
 async def get_retell_service(
@@ -86,16 +82,3 @@ async def retell_events(
     except RetellOrganisationNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.post("/functions/customer-context")
-async def retell_customer_context(
-    request: Request,
-    service: RetellService = Depends(get_retell_service),
-) -> RetellCustomerContextResponse:
-    payload = await _validated_body(request, service, RetellFunctionRequest)
-    assert isinstance(payload, RetellFunctionRequest)
-    try:
-        return await service.customer_context(payload)
-    except RetellOrganisationNotFoundError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

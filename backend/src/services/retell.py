@@ -20,11 +20,8 @@ from src.repos.organisations import OrganisationPhoneNumberRepo
 from src.schemas.retell import (
     RetellCallEventCall,
     RetellCallEventWebhook,
-    RetellCustomerContextResponse,
-    RetellFunctionRequest,
     RetellInboundCallResponse,
     RetellInboundResponse,
-    RetellVehicleContext,
 )
 
 
@@ -262,33 +259,6 @@ class RetellService:
         )
         await self.calls.commit()
 
-    async def customer_context(
-        self,
-        payload: RetellFunctionRequest,
-    ) -> RetellCustomerContextResponse:
-        args = payload.args or payload.arguments
-        from_number = (
-            args.customer_phone
-            if args and args.customer_phone
-            else args.from_number
-            if args and args.from_number
-            else payload.call.from_number
-            if payload.call
-            else None
-        )
-        to_number = (
-            args.to_number
-            if args and args.to_number
-            else payload.call.to_number
-            if payload.call
-            else None
-        )
-        match = await self._match_customer(
-            from_number=from_number or "",
-            to_number=to_number or "",
-        )
-        return self._customer_context_response(match)
-
     async def _match_customer(self, *, from_number: str, to_number: str) -> CustomerMatch:
         to_number_e164 = normalize_phone_e164(to_number)
         from_number_e164 = normalize_phone_e164(from_number)
@@ -376,35 +346,6 @@ class RetellService:
             "customer_id": str(match.customer.id) if match.customer else "",
             "profile_match_status": "matched" if match.customer else "new",
         }
-
-    def _customer_context_response(self, match: CustomerMatch) -> RetellCustomerContextResponse:
-        customer = match.customer
-        vehicle = match.vehicle
-        return RetellCustomerContextResponse(
-            profile_match_status="matched" if customer else "new",
-            customer_status="known" if customer else "new",
-            org_id=str(match.org_phone_number.org_id),
-            customer_id=str(customer.id) if customer else None,
-            name=self._customer_name(customer) if customer else None,
-            first_name=customer.first_name if customer else None,
-            last_name=customer.last_name if customer else None,
-            dob=customer.date_of_birth.isoformat() if customer and customer.date_of_birth else None,
-            phone=customer.primary_phone_e164 if customer else None,
-            email=customer.email if customer else None,
-            vehicle=RetellVehicleContext(
-                registration_plate=vehicle.registration_plate if vehicle else None,
-                vin=vehicle.vin if vehicle else None,
-                make=vehicle.make if vehicle else None,
-                model=vehicle.model if vehicle else None,
-                year=vehicle.year if vehicle else None,
-                last_service_date=vehicle.last_service_at.isoformat()
-                if vehicle and vehicle.last_service_at
-                else None,
-                next_service_due_date=vehicle.next_service_due_at.isoformat()
-                if vehicle and vehicle.next_service_due_at
-                else None,
-            ),
-        )
 
     @staticmethod
     def _customer_name(customer: Customer | None) -> str | None:
