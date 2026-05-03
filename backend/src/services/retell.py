@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import re
 import time
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,10 +22,20 @@ from src.repos.customers import CustomerRepo
 from src.repos.dashboard_queue import DashboardQueueRepo
 from src.repos.organisations import OrganisationPhoneNumberRepo
 from src.schemas.retell import (
+    BookedServiceAppointment,
+    BookServiceAppointmentRequest,
+    BookServiceAppointmentResponse,
     RetellCallEventCall,
     RetellCallEventWebhook,
     RetellInboundCallResponse,
     RetellInboundResponse,
+    SearchServiceSlot,
+    SearchServiceSlotsRequest,
+    SearchServiceSlotsResponse,
+    VerifyVehicleCustomer,
+    VerifyVehicleDetails,
+    VerifyVehicleIdentityRequest,
+    VerifyVehicleIdentityResponse,
 )
 
 
@@ -38,6 +52,145 @@ class CustomerMatch:
     org_phone_number: OrganisationPhoneNumber
     customer: Customer | None
     vehicle: Vehicle | None
+
+
+@dataclass(frozen=True)
+class DemoVehicleRecord:
+    customer_id: str
+    full_name: str
+    first_name: str
+    phone: str
+    sms_consent: bool
+    registration_plate: str
+    vin: str
+    make: str
+    model: str
+    year: int
+    last_service_date: str | None
+    next_service_due_date: str | None
+
+
+@dataclass(frozen=True)
+class DemoServiceSlotRecord:
+    slot_id: str
+    starts_at: str
+    ends_at: str
+    department: str
+    advisor_name: str
+    location: str
+    available: bool
+
+
+@dataclass
+class DemoBookedAppointmentRecord:
+    appointment_id: str
+    status: str
+    slot_id: str
+    starts_at: str
+    ends_at: str
+    department: str
+    advisor_name: str
+    location: str
+    vehicle_vin: str
+    customer_id: str
+    sms_consent: bool | None
+    notes: str | None
+
+
+DEMO_VEHICLE_DATA_PATH = Path(__file__).with_name("retell_demo_vehicles.json")
+DEMO_SLOT_DATA_PATH = Path(__file__).with_name("retell_demo_slots.json")
+
+
+def _load_demo_vehicle_records(
+    path: Path = DEMO_VEHICLE_DATA_PATH,
+) -> tuple[DemoVehicleRecord, ...]:
+    raw_records: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw_records, list):
+        raise ValueError("Retell demo vehicle data must be a JSON array")
+
+    records: list[DemoVehicleRecord] = []
+    for raw_record in raw_records:
+        if not isinstance(raw_record, Mapping):
+            raise ValueError("Each Retell demo vehicle record must be a JSON object")
+        records.append(
+            DemoVehicleRecord(
+                customer_id=_required_str(raw_record, "customer_id"),
+                full_name=_required_str(raw_record, "full_name"),
+                first_name=_required_str(raw_record, "first_name"),
+                phone=_required_str(raw_record, "phone"),
+                sms_consent=_required_bool(raw_record, "sms_consent"),
+                registration_plate=_required_str(raw_record, "registration_plate"),
+                vin=_required_str(raw_record, "vin"),
+                make=_required_str(raw_record, "make"),
+                model=_required_str(raw_record, "model"),
+                year=_required_int(raw_record, "year"),
+                last_service_date=_optional_str(raw_record, "last_service_date"),
+                next_service_due_date=_optional_str(raw_record, "next_service_due_date"),
+            )
+        )
+    return tuple(records)
+
+
+def _load_demo_service_slot_records(
+    path: Path = DEMO_SLOT_DATA_PATH,
+) -> tuple[DemoServiceSlotRecord, ...]:
+    raw_records: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw_records, list):
+        raise ValueError("Retell demo slot data must be a JSON array")
+
+    records: list[DemoServiceSlotRecord] = []
+    for raw_record in raw_records:
+        if not isinstance(raw_record, Mapping):
+            raise ValueError("Each Retell demo slot record must be a JSON object")
+        records.append(
+            DemoServiceSlotRecord(
+                slot_id=_required_str(raw_record, "slot_id"),
+                starts_at=_required_str(raw_record, "starts_at"),
+                ends_at=_required_str(raw_record, "ends_at"),
+                department=_required_str(raw_record, "department"),
+                advisor_name=_required_str(raw_record, "advisor_name"),
+                location=_required_str(raw_record, "location"),
+                available=_required_bool(raw_record, "available"),
+            )
+        )
+    return tuple(records)
+
+
+def _required_str(record: Mapping[object, object], key: str) -> str:
+    value = record.get(key)
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"Retell demo vehicle field {key!r} must be a non-empty string")
+    return value
+
+
+def _optional_str(record: Mapping[object, object], key: str) -> str | None:
+    value = record.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"Retell demo vehicle field {key!r} must be a string or null")
+    return value
+
+
+def _required_bool(record: Mapping[object, object], key: str) -> bool:
+    value = record.get(key)
+    if not isinstance(value, bool):
+        raise ValueError(f"Retell demo vehicle field {key!r} must be a boolean")
+    return value
+
+
+def _required_int(record: Mapping[object, object], key: str) -> int:
+    value = record.get(key)
+    if not isinstance(value, int):
+        raise ValueError(f"Retell demo vehicle field {key!r} must be an integer")
+    return value
+
+
+DEMO_VEHICLE_RECORDS = _load_demo_vehicle_records()
+DEMO_SERVICE_SLOT_RECORDS = _load_demo_service_slot_records()
+DEMO_BOOKED_APPOINTMENTS: dict[str, DemoBookedAppointmentRecord] = {}
+DEMO_BOOKED_SLOT_IDS: set[str] = set()
+DEMO_APPOINTMENT_LOCK = Lock()
 
 
 def normalize_phone_e164(value: str | None) -> str:
@@ -125,6 +278,128 @@ class RetellService:
             signature_header=signature_header,
             api_key=self.settings.RETELL_API_KEY,
             tolerance_seconds=self.settings.RETELL_SIGNATURE_TOLERANCE_SECONDS,
+        )
+
+    def verify_vehicle_identity(
+        self,
+        payload: VerifyVehicleIdentityRequest,
+    ) -> VerifyVehicleIdentityResponse:
+        record = self._demo_vehicle_match(payload)
+        if record is None:
+            return VerifyVehicleIdentityResponse(
+                verified=False,
+                confidence=0.0,
+                message=(
+                    "Vehicle could not be verified. Ask the caller to repeat or spell the "
+                    "registration or VIN once more, then take callback details if it still fails."
+                ),
+            )
+
+        return VerifyVehicleIdentityResponse(
+            verified=True,
+            confidence=1.0,
+            message=(
+                f"Verified {record.make} {record.model}, registration "
+                f"{record.registration_plate}, for {record.full_name}."
+            ),
+            customer=VerifyVehicleCustomer(
+                id=record.customer_id,
+                full_name=record.full_name,
+                first_name=record.first_name,
+                phone=record.phone,
+                sms_consent=record.sms_consent,
+            ),
+            vehicle=VerifyVehicleDetails(
+                registration_plate=record.registration_plate,
+                vin=record.vin,
+                make=record.make,
+                model=record.model,
+                year=record.year,
+                last_service_date=record.last_service_date,
+                next_service_due_date=record.next_service_due_date,
+            ),
+        )
+
+    def search_service_slots(
+        self,
+        payload: SearchServiceSlotsRequest,
+    ) -> SearchServiceSlotsResponse:
+        matches = self._demo_service_slot_matches(payload)
+        if not matches:
+            return SearchServiceSlotsResponse(
+                available=False,
+                message=(
+                    "No matching demo slots are available. Offer to take preferred times "
+                    "and hand off to a service advisor."
+                ),
+                slots=[],
+            )
+
+        return SearchServiceSlotsResponse(
+            available=True,
+            message=(
+                f"Found {len(matches)} available demo slot(s). " "Offer at most two to the caller."
+            ),
+            slots=[
+                SearchServiceSlot(
+                    slot_id=record.slot_id,
+                    starts_at=record.starts_at,
+                    ends_at=record.ends_at,
+                    department=record.department,
+                    advisor_name=record.advisor_name,
+                    location=record.location,
+                )
+                for record in matches
+            ],
+        )
+
+    def book_service_appointment(
+        self,
+        payload: BookServiceAppointmentRequest,
+    ) -> BookServiceAppointmentResponse:
+        slot = self._demo_service_slot_by_id(payload.slot_id)
+        if slot is None:
+            return BookServiceAppointmentResponse(
+                booked=False,
+                message="Selected slot was not found. Ask the caller to choose another slot.",
+            )
+        if not slot.available:
+            return BookServiceAppointmentResponse(
+                booked=False,
+                message="Selected slot is no longer available. Search for another slot.",
+            )
+
+        with DEMO_APPOINTMENT_LOCK:
+            if slot.slot_id in DEMO_BOOKED_SLOT_IDS:
+                return BookServiceAppointmentResponse(
+                    booked=False,
+                    message="Selected slot has already been booked. Search for another slot.",
+                )
+
+            appointment_id = f"demo-appointment-{len(DEMO_BOOKED_APPOINTMENTS) + 1:03d}"
+            appointment = DemoBookedAppointmentRecord(
+                appointment_id=appointment_id,
+                status="booked",
+                slot_id=slot.slot_id,
+                starts_at=slot.starts_at,
+                ends_at=slot.ends_at,
+                department=slot.department,
+                advisor_name=slot.advisor_name,
+                location=slot.location,
+                vehicle_vin=payload.vehicle_vin,
+                customer_id=payload.customer_id,
+                sms_consent=payload.sms_consent,
+                notes=payload.notes,
+            )
+            DEMO_BOOKED_APPOINTMENTS[appointment_id] = appointment
+            DEMO_BOOKED_SLOT_IDS.add(slot.slot_id)
+
+        return BookServiceAppointmentResponse(
+            booked=True,
+            message=(
+                f"Appointment {appointment.appointment_id} booked for " f"{appointment.starts_at}."
+            ),
+            appointment=_booked_appointment_response(appointment),
         )
 
     async def build_inbound_response(
@@ -348,6 +623,43 @@ class RetellService:
         }
 
     @staticmethod
+    def _demo_vehicle_match(payload: VerifyVehicleIdentityRequest) -> DemoVehicleRecord | None:
+        registration_plate = _normalize_vehicle_identifier(payload.registration_plate)
+        vin = _normalize_vehicle_identifier(payload.vin)
+        for record in DEMO_VEHICLE_RECORDS:
+            if registration_plate and registration_plate == _normalize_vehicle_identifier(
+                record.registration_plate
+            ):
+                return record
+            if vin and vin == _normalize_vehicle_identifier(record.vin):
+                return record
+        return None
+
+    @staticmethod
+    def _demo_service_slot_matches(
+        payload: SearchServiceSlotsRequest,
+    ) -> tuple[DemoServiceSlotRecord, ...]:
+        department = _normalize_department(payload.department)
+        matches: list[DemoServiceSlotRecord] = []
+        for record in DEMO_SERVICE_SLOT_RECORDS:
+            if not record.available:
+                continue
+            if department != _normalize_department(record.department):
+                continue
+            slot_date = _date_from_iso_datetime(record.starts_at)
+            if not payload.start_date <= slot_date <= payload.end_date:
+                continue
+            matches.append(record)
+        return tuple(matches[:3])
+
+    @staticmethod
+    def _demo_service_slot_by_id(slot_id: str) -> DemoServiceSlotRecord | None:
+        for record in DEMO_SERVICE_SLOT_RECORDS:
+            if record.slot_id == slot_id:
+                return record
+        return None
+
+    @staticmethod
     def _customer_name(customer: Customer | None) -> str | None:
         if customer is None:
             return None
@@ -450,3 +762,36 @@ def uuid_from_metadata(metadata: dict[str, Any] | None, key: str) -> uuid.UUID |
         return uuid.UUID(str(metadata[key]))
     except ValueError:
         return None
+
+
+def _normalize_vehicle_identifier(value: str | None) -> str:
+    if not value:
+        return ""
+    return re.sub(r"[^A-Z0-9]", "", value.upper())
+
+
+def _normalize_department(value: str) -> str:
+    return value.strip().lower()
+
+
+def _date_from_iso_datetime(value: str) -> date:
+    return datetime.fromisoformat(value).date()
+
+
+def _booked_appointment_response(
+    appointment: DemoBookedAppointmentRecord,
+) -> BookedServiceAppointment:
+    return BookedServiceAppointment(
+        appointment_id=appointment.appointment_id,
+        status=appointment.status,
+        slot_id=appointment.slot_id,
+        starts_at=appointment.starts_at,
+        ends_at=appointment.ends_at,
+        department=appointment.department,
+        advisor_name=appointment.advisor_name,
+        location=appointment.location,
+        vehicle_vin=appointment.vehicle_vin,
+        customer_id=appointment.customer_id,
+        sms_consent=appointment.sms_consent,
+        notes=appointment.notes,
+    )

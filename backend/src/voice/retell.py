@@ -1,13 +1,21 @@
+from typing import TypeVar
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.settings import Settings, get_settings
 from src.db import get_db
 from src.schemas.retell import (
+    BookServiceAppointmentRequest,
+    BookServiceAppointmentResponse,
     RetellCallEventWebhook,
     RetellInboundResponse,
     RetellInboundWebhook,
+    SearchServiceSlotsRequest,
+    SearchServiceSlotsResponse,
+    VerifyVehicleIdentityRequest,
+    VerifyVehicleIdentityResponse,
 )
 from src.services.retell import (
     RetellOrganisationNotFoundError,
@@ -16,8 +24,7 @@ from src.services.retell import (
 )
 
 router = APIRouter(prefix="/retell")
-RetellWebhookSchema = type[RetellInboundWebhook] | type[RetellCallEventWebhook]
-RetellWebhookBody = RetellInboundWebhook | RetellCallEventWebhook
+RetellPayload = TypeVar("RetellPayload", bound=BaseModel)
 
 
 async def get_retell_service(
@@ -30,8 +37,8 @@ async def get_retell_service(
 async def _validated_body(
     request: Request,
     service: RetellService,
-    schema: RetellWebhookSchema,
-) -> RetellWebhookBody:
+    schema: type[RetellPayload],
+) -> RetellPayload:
     body = await request.body()
     try:
         service.verify_signature(
@@ -46,7 +53,7 @@ async def _validated_body(
     except ValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=exc.errors(),
+            detail=exc.errors(include_context=False),
         ) from exc
 
 
@@ -82,3 +89,30 @@ async def retell_events(
     except RetellOrganisationNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/functions/verify-vehicle-identity")
+async def retell_verify_vehicle_identity(
+    request: Request,
+    service: RetellService = Depends(get_retell_service),
+) -> VerifyVehicleIdentityResponse:
+    payload = await _validated_body(request, service, VerifyVehicleIdentityRequest)
+    return service.verify_vehicle_identity(payload)
+
+
+@router.post("/functions/search-service-slots")
+async def retell_search_service_slots(
+    request: Request,
+    service: RetellService = Depends(get_retell_service),
+) -> SearchServiceSlotsResponse:
+    payload = await _validated_body(request, service, SearchServiceSlotsRequest)
+    return service.search_service_slots(payload)
+
+
+@router.post("/functions/book-service-appointment")
+async def retell_book_service_appointment(
+    request: Request,
+    service: RetellService = Depends(get_retell_service),
+) -> BookServiceAppointmentResponse:
+    payload = await _validated_body(request, service, BookServiceAppointmentRequest)
+    return service.book_service_appointment(payload)

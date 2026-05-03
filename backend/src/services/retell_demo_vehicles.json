@@ -1,0 +1,44 @@
+[
+  {
+    "customer_id": "demo-customer-001",
+    "full_name": "Anna Kowalska",
+    "first_name": "Anna",
+    "phone": "+48500100100",
+    "sms_consent": true,
+    "registration_plate": "WA12345",
+    "vin": "WVWZZZ1KZ6W000001",
+    "make": "Volkswagen",
+    "model": "Golf",
+    "year": 2021,
+    "last_service_date": "2026-03-12",
+    "next_service_due_date": "2026-09-12"
+  },
+  {
+    "customer_id": "demo-customer-002",
+    "full_name": "Piotr Nowak",
+    "first_name": "Piotr",
+    "phone": "+48500200200",
+    "sms_consent": false,
+    "registration_plate": "KR98765",
+    "vin": "TMBJJ7NE4M0123456",
+    "make": "Skoda",
+    "model": "Octavia",
+    "year": 2020,
+    "last_service_date": "2026-01-20",
+    "next_service_due_date": "2026-07-20"
+  },
+  {
+    "customer_id": "demo-customer-003",
+    "full_name": "Marek Zielinski",
+    "first_name": "Marek",
+    "phone": "+48500300300",
+    "sms_consent": true,
+    "registration_plate": "GD54321",
+    "vin": "WAUZZZF43NA000003",
+    "make": "Audi",
+    "model": "A4",
+    "year": 2022,
+    "last_service_date": "2025-11-05",
+    "next_service_due_date": "2026-05-05"
+  }
+]

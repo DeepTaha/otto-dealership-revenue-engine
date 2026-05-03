@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class RetellInboundCall(BaseModel):
@@ -59,3 +60,127 @@ class RetellCallEventWebhook(BaseModel):
 
     event: str
     call: RetellCallEventCall
+
+
+class VerifyVehicleIdentityRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    customer_phone: str | None = None
+    customer_name: str | None = None
+    registration_plate: str | None = None
+    vin: str | None = None
+    make: str | None = None
+    model: str | None = None
+
+    @model_validator(mode="after")
+    def require_vehicle_identifier(self) -> VerifyVehicleIdentityRequest:
+        if not (self.registration_plate or self.vin):
+            raise ValueError("registration_plate or vin is required")
+        return self
+
+
+class VerifyVehicleCustomer(BaseModel):
+    id: str
+    full_name: str
+    first_name: str
+    phone: str
+    sms_consent: bool
+
+
+class VerifyVehicleDetails(BaseModel):
+    registration_plate: str
+    vin: str
+    make: str
+    model: str
+    year: int
+    last_service_date: str | None = None
+    next_service_due_date: str | None = None
+
+
+class VerifyVehicleIdentityResponse(BaseModel):
+    verified: bool
+    message: str
+    confidence: float
+    customer: VerifyVehicleCustomer | None = None
+    vehicle: VerifyVehicleDetails | None = None
+
+
+class SearchServiceSlotsRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    start_date: date = Field(
+        description=(
+            "First date in the caller's requested appointment search range, formatted as "
+            "YYYY-MM-DD. The agent must resolve relative phrases like 'tomorrow', "
+            "'next Tuesday', or 'this week' before calling this tool."
+        ),
+    )
+    end_date: date = Field(
+        description=(
+            "Last date in the caller's requested appointment search range, formatted as "
+            "YYYY-MM-DD. Use the same date as start_date for a single-day search."
+        ),
+    )
+    department: Literal["service", "repair", "sales", "parts", "bodywork"] = Field(
+        default="service",
+        description=(
+            "Appointment department to search. Use 'service' for routine maintenance, "
+            "inspection, oil change, tire service, or scheduled maintenance. Use 'repair' "
+            "for diagnostics, faults, warning lights, noises, leaks, or mechanical issues. "
+            "Use 'sales' for test drives or sales appointments. Use 'parts' for parts "
+            "pickup or parts-counter appointments. Use 'bodywork' for accident, paint, "
+            "body, or cosmetic repair appointments."
+        ),
+    )
+
+
+class SearchServiceSlot(BaseModel):
+    slot_id: str
+    starts_at: str
+    ends_at: str
+    department: str
+    advisor_name: str
+    location: str
+
+
+class SearchServiceSlotsResponse(BaseModel):
+    available: bool
+    message: str
+    slots: list[SearchServiceSlot]
+
+
+class BookServiceAppointmentRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    slot_id: str = Field(description="Slot ID selected from search-service-slots.")
+    vehicle_vin: str = Field(description="Verified vehicle VIN.")
+    customer_id: str = Field(description="Verified customer ID.")
+    sms_consent: bool | None = Field(
+        default=None,
+        description="Whether the customer consented to SMS appointment updates.",
+    )
+    notes: str | None = Field(
+        default=None,
+        description="Short booking notes, reason for visit, or caller preferences.",
+    )
+
+
+class BookedServiceAppointment(BaseModel):
+    appointment_id: str
+    status: str
+    slot_id: str
+    starts_at: str
+    ends_at: str
+    department: str
+    advisor_name: str
+    location: str
+    vehicle_vin: str
+    customer_id: str
+    sms_consent: bool | None = None
+    notes: str | None = None
+
+
+class BookServiceAppointmentResponse(BaseModel):
+    booked: bool
+    message: str
+    appointment: BookedServiceAppointment | None = None
