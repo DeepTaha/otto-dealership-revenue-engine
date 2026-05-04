@@ -6,7 +6,7 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast
+from typing import Any
 
 import httpx
 from fastapi import HTTPException, status
@@ -108,11 +108,7 @@ class JwksClient:
     async def _get_keys(self) -> dict[str, Any]:
         """Get keys with fallback to stale cache (legacy method)."""
         now = datetime.now(UTC)
-        if (
-            self._cached is not None
-            and self._expires_at is not None
-            and now < self._expires_at
-        ):
+        if self._cached is not None and self._expires_at is not None and now < self._expires_at:
             return self._cached
 
         try:

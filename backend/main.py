@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-
 from src.auth.jwt import jwks_client
 from src.booking import router as booking_router
 from src.core.settings import get_settings
@@ -13,7 +12,8 @@ from src.reporting import router as reporting_router
 from src.routers.auth import router as auth_router
 from src.routers.internal import router as internal_router
 from src.routers.organisations import router as organisations_router
-from src.routers.users import configure_role_map, router as users_router
+from src.routers.users import configure_role_map
+from src.routers.users import router as users_router
 from src.services.auth0_management import (
     Auth0AuthError,
     Auth0ConflictError,
@@ -22,6 +22,7 @@ from src.services.auth0_management import (
     shutdown_auth0_client,
 )
 from src.voice import router as voice_router
+
 logger = logging.getLogger(__name__)
 
 
@@ -59,7 +60,13 @@ app.add_middleware(
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "x-internal-secret", "X-Org-Id"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-Requested-With",
+        "x-internal-secret",
+        "X-Org-Id",
+    ],
     expose_headers=["X-Request-Id"],
 )
 

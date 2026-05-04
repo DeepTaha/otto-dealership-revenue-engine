@@ -1,10 +1,8 @@
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Union
 
 from fastapi import Cookie, Depends, Header, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.jwt import TokenPayload, bearer_scheme, decode_access_token
 from src.core.settings import get_settings
 from src.db import get_db
-from src.models import OrgMember, Organisation, User
+from src.models import Organisation, OrgMember, User
 
 
 @dataclass(frozen=True)
@@ -29,7 +27,7 @@ class ServiceIdentity:
     type: str = "service"
 
 
-Principal = Union[User, ServiceIdentity]
+Principal = User | ServiceIdentity
 
 
 async def get_token_payload(credentials=Depends(bearer_scheme)) -> TokenPayload:
@@ -76,9 +74,7 @@ async def _maybe_autocreate_user(payload: TokenPayload, db: AsyncSession) -> Use
 
     # Auth0 namespaces custom claims; access tokens commonly omit `email`
     # unless the API is configured to include it. Fall back to a namespaced claim.
-    email = payload.raw.get("email") or payload.raw.get(
-        f"https://{settings.AUTH0_DOMAIN}/email"
-    )
+    email = payload.raw.get("email") or payload.raw.get(f"https://{settings.AUTH0_DOMAIN}/email")
     if not email:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -152,11 +148,11 @@ async def get_org_id(
         )
     try:
         return uuid.UUID(raw)
-    except ValueError:
+    except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Organisation not selected",
-        )
+        ) from exc
 
 
 async def get_current_org(

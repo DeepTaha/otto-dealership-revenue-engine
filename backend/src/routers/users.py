@@ -1,5 +1,6 @@
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
@@ -10,9 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db import get_db
 from src.deps.auth import get_current_org, require_org_role
-from src.models import OrgMember, Organisation, User
+from src.models import Organisation, OrgMember, User
 from src.repos.users import UserRepo
-from src.schemas.users import CreateUserResponse, UserRole
 from src.services.auth0_management import (
     Auth0ConflictError,
     Auth0Error,
@@ -20,7 +20,7 @@ from src.services.auth0_management import (
     Auth0NotFoundError,
     get_auth0_client,
 )
-from src.services.users import UserInvitationService, UserService
+from src.services.users import UserService
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -116,7 +116,9 @@ AUTH0_ROLE_IDS: dict[str, str] = {}
 
 
 def configure_role_map(admin: str, editor: str, viewer: str) -> None:
-    missing = [name for name, val in (("admin", admin), ("editor", editor), ("viewer", viewer)) if not val]
+    missing = [
+        name for name, val in (("admin", admin), ("editor", editor), ("viewer", viewer)) if not val
+    ]
     if missing:
         raise RuntimeError(f"Auth0 role IDs not configured for: {', '.join(missing)}")
     AUTH0_ROLE_IDS["admin"] = admin
@@ -153,6 +155,64 @@ async def _rollback_auth0_user(
             cleanup_exc,
         )
         return False
+
+
+@dataclass
+class _PatchState:
+    """Originals + side-effect flags so Auth0 can be reverted if a later step
+    fails, keeping Auth0 and DB in lockstep."""
+
+    auth0_sub: str
+    orig_email: str
+    orig_name: str | None
+    orig_role: str
+    new_role: str | None = None
+    email_pushed: bool = False
+    name_pushed: bool = False
+    role_sync_attempted: bool = False
+
+
+async def _set_auth0_app_role(auth0: Auth0ManagementClient, auth0_sub: str, role: str) -> None:
+    """Set the user's app role on Auth0 to exactly `role`.
+
+    Removes any of admin/editor/viewer first (idempotent — self-heals legacy
+    drift where Auth0 holds a stale role from before role-sync existed), then
+    assigns `role`. Other (non-app) Auth0 roles are not touched."""
+    await auth0.remove_roles(auth0_sub, list(AUTH0_ROLE_IDS.values()))
+    await auth0.assign_role(auth0_sub, AUTH0_ROLE_IDS[role])
+
+
+async def _undo_patch_auth0_changes(
+    auth0: Auth0ManagementClient, state: _PatchState, *, reason: str
+) -> None:
+    """Best-effort reversal of Auth0 mutations performed during a failed PATCH.
+    Logs CRITICAL on each compensation failure so on-call can reconcile."""
+
+    def _critical(step: str, exc: Exception, **extra: object) -> None:
+        logger.critical(
+            "AUTH0_DRIFT auth0_sub=%s reason=%s step=%s error=%r extra=%r "
+            "— manual cleanup required",
+            state.auth0_sub,
+            reason,
+            step,
+            exc,
+            extra,
+        )
+
+    if state.role_sync_attempted:
+        try:
+            await _set_auth0_app_role(auth0, state.auth0_sub, state.orig_role)
+        except Auth0Error as exc:
+            _critical("restore-role", exc, role=state.orig_role)
+    if state.email_pushed or state.name_pushed:
+        try:
+            await auth0.update_user(
+                state.auth0_sub,
+                email=state.orig_email if state.email_pushed else None,
+                name=state.orig_name if state.name_pushed else None,
+            )
+        except Auth0Error as exc:
+            _critical("restore-profile", exc)
 
 
 @router.post(
@@ -195,7 +255,9 @@ async def create_user(
     try:
         await auth0.assign_role(auth0_sub, role_id)
     except Auth0Error as exc:
-        cleaned = await _rollback_auth0_user(auth0, auth0_sub, body.email, "assign_role failed", exc)
+        cleaned = await _rollback_auth0_user(
+            auth0, auth0_sub, body.email, "assign_role failed", exc
+        )
         detail = f"Auth0 role assignment failed: {exc}"
         if not cleaned:
             detail += f" (orphaned auth0_sub={auth0_sub} — manual cleanup required)"
@@ -226,7 +288,9 @@ async def create_user(
         detail = f"User creation failed during DB write: {exc}"
         if not cleaned:
             detail += f" (orphaned auth0_sub={auth0_sub} — manual cleanup required)"
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=detail) from exc
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=detail
+        ) from exc
 
     # Phase 4 — send password-setup email (non-fatal)
     password_email_sent = True
@@ -341,70 +405,99 @@ async def update_user(
             detail="User not found",
         )
 
-    # Track what needs updating
-    needs_db_update = False
-    needs_auth0_update = False
+    # Capture originals so Auth0 can be reverted if a later step fails.
+    state = _PatchState(
+        auth0_sub=user.auth0_sub,
+        orig_email=user.email,
+        orig_name=user.display_name,
+        orig_role=target_member.role,
+    )
 
-    # Update role if provided (local DB only)
+    needs_db_update = False
+    auth0_email: str | None = None
+    auth0_name: str | None = None
+
+    # Stage role change (mirrored to Auth0 below)
     if body.role is not None and target_member.role != body.role:
-        if target_member.role == "admin" and body.role != "admin":
-            if await _count_admins(db, current_org.id) <= 1:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Cannot demote the last admin of this organisation",
-                )
+        if member.user_id == user_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="You cannot change your own role",
+            )
+        if (
+            target_member.role == "admin"
+            and body.role != "admin"
+            and await _count_admins(db, member.org_id) <= 1
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot demote the last admin of this organisation",
+            )
         target_member.role = body.role
+        state.new_role = body.role
         needs_db_update = True
-    
-    # Update user profile fields (both Auth0 and local DB)
-    auth0_email = None
-    auth0_name = None
-    
+
+    # Stage profile fields
     if body.display_name is not None and user.display_name != body.display_name:
         user.display_name = body.display_name
         auth0_name = body.display_name
         needs_db_update = True
-        needs_auth0_update = True
-    
+
     if body.email is not None and user.email != body.email:
         user.email = body.email
         auth0_email = body.email
         needs_db_update = True
-        needs_auth0_update = True
-    
+
     if body.avatar_url is not None and user.avatar_url != body.avatar_url:
         user.avatar_url = body.avatar_url
         needs_db_update = True
-    
+
     if body.is_active is not None and user.is_active != body.is_active:
         user.is_active = body.is_active
         needs_db_update = True
-    
-    # Update Auth0 first if needed
-    if needs_auth0_update:
-        try:
-            await auth0.update_user(
-                user.auth0_sub,
-                email=auth0_email,
-                name=auth0_name,
-            )
-        except Auth0NotFoundError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Auth0 user not found: {exc}",
-            ) from exc
-        except Auth0Error as exc:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Auth0 update failed: {exc}",
-            ) from exc
-    
-    # Update local database if needed
-    if needs_db_update:
-        await db.commit()
-        await db.refresh(user)
-        await db.refresh(target_member)
-    
+
+    async def abort(reason: str) -> None:
+        await db.rollback()
+        await _undo_patch_auth0_changes(auth0, state, reason=reason)
+
+    try:
+        if auth0_email is not None or auth0_name is not None:
+            await auth0.update_user(state.auth0_sub, email=auth0_email, name=auth0_name)
+            state.email_pushed = auth0_email is not None
+            state.name_pushed = auth0_name is not None
+
+        if state.new_role is not None:
+            state.role_sync_attempted = True
+            await _set_auth0_app_role(auth0, state.auth0_sub, state.new_role)
+
+        if needs_db_update:
+            await db.commit()
+            await db.refresh(user)
+            await db.refresh(target_member)
+
+    except Auth0NotFoundError as exc:
+        await abort("auth0_not_found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Auth0 user not found: {exc}",
+        ) from exc
+    except Auth0Error as exc:
+        await abort("auth0_error")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Auth0 update failed: {exc}",
+        ) from exc
+    except Exception as exc:
+        await abort("db_commit_failed")
+        logger.exception(
+            "PATCH /users db commit failed for auth0_sub=%s; Auth0 changes reversed",
+            state.auth0_sub,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="User update failed during DB write; Auth0 changes were reversed",
+        ) from exc
+
     return _to_member_response(user, target_member)
 
 

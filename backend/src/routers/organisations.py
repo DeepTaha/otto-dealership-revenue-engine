@@ -19,7 +19,7 @@ from src.deps.auth import (
     require_permission,
     require_super_admin,
 )
-from src.models import OrgMember, Organisation, User
+from src.models import Organisation, OrgMember, User
 
 router = APIRouter()
 
@@ -80,9 +80,7 @@ async def list_all_organisations(
     db: AsyncSession = Depends(get_db),
 ):
     """Super admin: list every organisation regardless of membership or active status."""
-    orgs = (
-        await db.scalars(select(Organisation).order_by(Organisation.name))
-    ).all()
+    orgs = (await db.scalars(select(Organisation).order_by(Organisation.name))).all()
     return orgs
 
 

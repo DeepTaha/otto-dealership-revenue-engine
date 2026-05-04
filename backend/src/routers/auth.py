@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.settings import get_settings
 from src.db import get_db
 from src.deps.auth import get_current_user
-from src.models import OrgMember, Organisation, User
+from src.models import Organisation, OrgMember, User
 
 router = APIRouter(tags=["Auth"])
 
@@ -33,7 +33,9 @@ async def switch_org(
     if org is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organisation not found")
     if not org.is_active:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Organisation is disabled")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Organisation is disabled"
+        )
 
     if not user.is_super_admin:
         member = await db.scalar(
