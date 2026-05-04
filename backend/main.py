@@ -1,4 +1,3 @@
-import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
@@ -6,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from src.auth.jwt import jwks_client
 from src.booking import router as booking_router
+from src.core.logging import configure_logging, get_logger
 from src.core.settings import get_settings
 from src.messaging import router as messaging_router
 from src.reporting import router as reporting_router
@@ -23,7 +23,9 @@ from src.services.auth0_management import (
 )
 from src.voice import router as voice_router
 
-logger = logging.getLogger(__name__)
+settings = get_settings()
+configure_logging(settings.LOG_LEVEL)
+logger = get_logger(__name__)
 
 
 @asynccontextmanager
@@ -54,7 +56,6 @@ app.include_router(voice_router, prefix="/voice", tags=["Voice"])
 app.include_router(messaging_router, prefix="/messaging", tags=["Messaging"])
 app.include_router(booking_router, prefix="/booking", tags=["Booking"])
 app.include_router(reporting_router, prefix="/reporting", tags=["Reporting"])
-settings = get_settings()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
