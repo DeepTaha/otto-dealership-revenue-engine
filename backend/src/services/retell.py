@@ -15,6 +15,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.logging import get_logger
 from src.core.settings import Settings
 from src.models import Call, Customer, DashboardQueue, OrganisationPhoneNumber, Vehicle
 from src.repos.calls import CallRepo
@@ -22,6 +23,9 @@ from src.repos.customers import CustomerRepo
 from src.repos.dashboard_queue import DashboardQueueRepo
 from src.repos.organisations import OrganisationPhoneNumberRepo
 from src.schemas.retell import (
+    AppointmentUpdateDetails,
+    AppointmentUpdateRequest,
+    AppointmentUpdateResponse,
     BookedServiceAppointment,
     BookServiceAppointmentRequest,
     BookServiceAppointmentResponse,
@@ -37,6 +41,9 @@ from src.schemas.retell import (
     VerifyVehicleIdentityRequest,
     VerifyVehicleIdentityResponse,
 )
+from src.services.queue_postprocessor import QueueExtraction, TranscriptQueuePostprocessor
+
+logger = get_logger(__name__)
 
 
 class RetellSignatureError(Exception):
@@ -97,8 +104,27 @@ class DemoBookedAppointmentRecord:
     notes: str | None
 
 
+@dataclass(frozen=True)
+class DemoUpcomingAppointmentRecord:
+    appointment_id: str
+    status: str
+    starts_at: str
+    ends_at: str
+    department: str
+    advisor_name: str
+    location: str
+    customer_id: str
+    customer_full_name: str
+    vehicle_vin: str
+    registration_plate: str
+    vehicle_make: str
+    vehicle_model: str
+    reason: str | None
+
+
 DEMO_VEHICLE_DATA_PATH = Path(__file__).with_name("retell_demo_vehicles.json")
 DEMO_SLOT_DATA_PATH = Path(__file__).with_name("retell_demo_slots.json")
+DEMO_APPOINTMENT_DATA_PATH = Path(__file__).with_name("retell_demo_appointments.json")
 
 
 def _load_demo_vehicle_records(
@@ -156,6 +182,38 @@ def _load_demo_service_slot_records(
     return tuple(records)
 
 
+def _load_demo_upcoming_appointment_records(
+    path: Path = DEMO_APPOINTMENT_DATA_PATH,
+) -> tuple[DemoUpcomingAppointmentRecord, ...]:
+    raw_records: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw_records, list):
+        raise ValueError("Retell demo appointment data must be a JSON array")
+
+    records: list[DemoUpcomingAppointmentRecord] = []
+    for raw_record in raw_records:
+        if not isinstance(raw_record, Mapping):
+            raise ValueError("Each Retell demo appointment record must be a JSON object")
+        records.append(
+            DemoUpcomingAppointmentRecord(
+                appointment_id=_required_str(raw_record, "appointment_id"),
+                status=_required_str(raw_record, "status"),
+                starts_at=_required_str(raw_record, "starts_at"),
+                ends_at=_required_str(raw_record, "ends_at"),
+                department=_required_str(raw_record, "department"),
+                advisor_name=_required_str(raw_record, "advisor_name"),
+                location=_required_str(raw_record, "location"),
+                customer_id=_required_str(raw_record, "customer_id"),
+                customer_full_name=_required_str(raw_record, "customer_full_name"),
+                vehicle_vin=_required_str(raw_record, "vehicle_vin"),
+                registration_plate=_required_str(raw_record, "registration_plate"),
+                vehicle_make=_required_str(raw_record, "vehicle_make"),
+                vehicle_model=_required_str(raw_record, "vehicle_model"),
+                reason=_optional_str(raw_record, "reason"),
+            )
+        )
+    return tuple(records)
+
+
 def _required_str(record: Mapping[object, object], key: str) -> str:
     value = record.get(key)
     if not isinstance(value, str) or not value:
@@ -188,6 +246,7 @@ def _required_int(record: Mapping[object, object], key: str) -> int:
 
 DEMO_VEHICLE_RECORDS = _load_demo_vehicle_records()
 DEMO_SERVICE_SLOT_RECORDS = _load_demo_service_slot_records()
+DEMO_UPCOMING_APPOINTMENT_RECORDS = _load_demo_upcoming_appointment_records()
 DEMO_BOOKED_APPOINTMENTS: dict[str, DemoBookedAppointmentRecord] = {}
 DEMO_BOOKED_SLOT_IDS: set[str] = set()
 DEMO_APPOINTMENT_LOCK = Lock()
@@ -271,6 +330,7 @@ class RetellService:
         self.customers = CustomerRepo(db)
         self.calls = CallRepo(db)
         self.dashboard_queue = DashboardQueueRepo(db)
+        self.queue_postprocessor = TranscriptQueuePostprocessor()
 
     def verify_signature(self, *, body: bytes, signature_header: str | None) -> None:
         verify_retell_signature(
@@ -286,6 +346,11 @@ class RetellService:
     ) -> VerifyVehicleIdentityResponse:
         record = self._demo_vehicle_match(payload)
         if record is None:
+            logger.info(
+                "Retell demo vehicle verification failed registration_present=%s vin_suffix=%s",
+                bool(payload.registration_plate),
+                _identifier_suffix(payload.vin),
+            )
             return VerifyVehicleIdentityResponse(
                 verified=False,
                 confidence=0.0,
@@ -295,6 +360,11 @@ class RetellService:
                 ),
             )
 
+        logger.info(
+            "Retell demo vehicle verified customer_id=%s vin_suffix=%s",
+            record.customer_id,
+            _identifier_suffix(record.vin),
+        )
         return VerifyVehicleIdentityResponse(
             verified=True,
             confidence=1.0,
@@ -326,6 +396,13 @@ class RetellService:
     ) -> SearchServiceSlotsResponse:
         matches = self._demo_service_slot_matches(payload)
         if not matches:
+            logger.info(
+                "Retell demo slot search returned no matches start_date=%s end_date=%s "
+                "department=%s",
+                payload.start_date,
+                payload.end_date,
+                payload.department,
+            )
             return SearchServiceSlotsResponse(
                 available=False,
                 message=(
@@ -335,6 +412,15 @@ class RetellService:
                 slots=[],
             )
 
+        logger.info(
+            "Retell demo slot search matched count=%d start_date=%s end_date=%s department=%s "
+            "slot_ids=%s",
+            len(matches),
+            payload.start_date,
+            payload.end_date,
+            payload.department,
+            ",".join(record.slot_id for record in matches),
+        )
         return SearchServiceSlotsResponse(
             available=True,
             message=(
@@ -359,11 +445,25 @@ class RetellService:
     ) -> BookServiceAppointmentResponse:
         slot = self._demo_service_slot_by_id(payload.slot_id)
         if slot is None:
+            logger.info(
+                "Retell demo booking failed reason=unknown_slot slot_id=%s customer_id=%s "
+                "vin_suffix=%s",
+                payload.slot_id,
+                payload.customer_id,
+                _identifier_suffix(payload.vehicle_vin),
+            )
             return BookServiceAppointmentResponse(
                 booked=False,
                 message="Selected slot was not found. Ask the caller to choose another slot.",
             )
         if not slot.available:
+            logger.info(
+                "Retell demo booking failed reason=unavailable_slot slot_id=%s customer_id=%s "
+                "vin_suffix=%s",
+                payload.slot_id,
+                payload.customer_id,
+                _identifier_suffix(payload.vehicle_vin),
+            )
             return BookServiceAppointmentResponse(
                 booked=False,
                 message="Selected slot is no longer available. Search for another slot.",
@@ -371,6 +471,13 @@ class RetellService:
 
         with DEMO_APPOINTMENT_LOCK:
             if slot.slot_id in DEMO_BOOKED_SLOT_IDS:
+                logger.info(
+                    "Retell demo booking failed reason=slot_already_booked slot_id=%s "
+                    "customer_id=%s vin_suffix=%s",
+                    payload.slot_id,
+                    payload.customer_id,
+                    _identifier_suffix(payload.vehicle_vin),
+                )
                 return BookServiceAppointmentResponse(
                     booked=False,
                     message="Selected slot has already been booked. Search for another slot.",
@@ -394,12 +501,75 @@ class RetellService:
             DEMO_BOOKED_APPOINTMENTS[appointment_id] = appointment
             DEMO_BOOKED_SLOT_IDS.add(slot.slot_id)
 
+        logger.info(
+            "Retell demo appointment booked appointment_id=%s slot_id=%s customer_id=%s "
+            "vin_suffix=%s",
+            appointment.appointment_id,
+            appointment.slot_id,
+            appointment.customer_id,
+            _identifier_suffix(appointment.vehicle_vin),
+        )
         return BookServiceAppointmentResponse(
             booked=True,
             message=(
                 f"Appointment {appointment.appointment_id} booked for " f"{appointment.starts_at}."
             ),
             appointment=_booked_appointment_response(appointment),
+        )
+
+    def appointment_update(
+        self,
+        payload: AppointmentUpdateRequest,
+    ) -> AppointmentUpdateResponse:
+        vehicle = self._demo_vehicle_by_vin(payload.vehicle_vin)
+        if vehicle is None or vehicle.customer_id != payload.customer_id:
+            logger.info(
+                "Retell demo appointment lookup failed reason=vehicle_customer_mismatch "
+                "customer_id=%s vin_suffix=%s",
+                payload.customer_id,
+                _identifier_suffix(payload.vehicle_vin),
+            )
+            return AppointmentUpdateResponse(
+                found=False,
+                needs_callback=True,
+                message=(
+                    "Vehicle or customer details did not match. Collect SMS consent and "
+                    "tell the caller a service advisor will call back."
+                ),
+            )
+
+        appointment = self._next_demo_appointment(
+            vehicle_vin=payload.vehicle_vin,
+            customer_id=payload.customer_id,
+        )
+        if appointment is None:
+            logger.info(
+                "Retell demo appointment lookup found no upcoming appointment customer_id=%s "
+                "vin_suffix=%s",
+                payload.customer_id,
+                _identifier_suffix(payload.vehicle_vin),
+            )
+            return AppointmentUpdateResponse(
+                found=False,
+                needs_callback=True,
+                message=(
+                    "No upcoming appointment was found for this verified vehicle. Collect "
+                    "SMS consent and tell the caller a service advisor will call back."
+                ),
+            )
+
+        logger.info(
+            "Retell demo appointment lookup matched appointment_id=%s customer_id=%s "
+            "vin_suffix=%s",
+            appointment.appointment_id,
+            appointment.customer_id,
+            _identifier_suffix(appointment.vehicle_vin),
+        )
+        return AppointmentUpdateResponse(
+            found=True,
+            needs_callback=False,
+            message=f"Upcoming appointment found for {appointment.starts_at}.",
+            appointment=appointment,
         )
 
     async def build_inbound_response(
@@ -416,7 +586,7 @@ class RetellService:
         dynamic_variables = self._dynamic_variables(match.customer, match.vehicle)
         metadata = self._metadata(match)
 
-        call = await self.calls.create(
+        await self.calls.create(
             org_id=match.org_phone_number.org_id,
             customer_id=match.customer.id if match.customer else None,
             retell_call_id=retell_call_id,
@@ -440,15 +610,16 @@ class RetellService:
                 "profile_match_status": "matched" if match.customer else "new",
             },
         )
-        await self._ensure_dashboard_queue(
-            call=call,
-            customer=match.customer,
-            event_type="call_inbound",
-            summary=None,
-            call_analysis=None,
-        )
         await self.calls.commit()
 
+        logger.info(
+            "Retell inbound call registered call_id=%s from_number=%s to_number=%s "
+            "profile_match_status=%s",
+            retell_call_id,
+            normalize_phone_e164(from_number),
+            normalize_phone_e164(to_number),
+            metadata["profile_match_status"],
+        )
         return RetellInboundResponse(
             call_inbound=RetellInboundCallResponse(
                 dynamic_variables=dynamic_variables,
@@ -462,6 +633,14 @@ class RetellService:
         from_number = normalize_phone_e164(call.from_number)
         org_phone = await self.org_numbers.get_active_by_phone(to_number)
         if org_phone is None:
+            logger.warning(
+                "Retell event organisation lookup failed call_id=%s event=%s to_number=%s "
+                "from_number=%s",
+                call.call_id,
+                payload.event,
+                to_number,
+                from_number,
+            )
             raise RetellOrganisationNotFoundError("No organisation mapped to Retell to_number")
 
         customer = await self.customers.get_by_org_and_phone(
@@ -497,6 +676,15 @@ class RetellService:
                 dynamic_variables_snapshot=dynamic_variables,
                 call_metadata=call_metadata,
             )
+            logger.info(
+                "Retell event created call record call_id=%s event=%s call_status=%s "
+                "from_number=%s to_number=%s",
+                call.call_id,
+                payload.event,
+                call.call_status,
+                from_number,
+                to_number,
+            )
         else:
             stored_call.customer_id = customer.id if customer else stored_call.customer_id
             stored_call.call_status = call.call_status or stored_call.call_status
@@ -525,20 +713,50 @@ class RetellService:
                 dynamic_variables or stored_call.dynamic_variables_snapshot
             )
             stored_call.call_metadata = call_metadata or stored_call.call_metadata
+            logger.info(
+                "Retell event updated call record call_id=%s event=%s call_status=%s "
+                "from_number=%s to_number=%s",
+                call.call_id,
+                payload.event,
+                call.call_status,
+                from_number,
+                to_number,
+            )
+        extraction = self.queue_postprocessor.extract(
+            transcript_text=stored_call.transcript_text,
+            transcript_json=stored_call.transcript_json,
+            analysis_summary=stored_call.analysis_summary,
+            call_analysis=call.call_analysis,
+            disconnection_reason=stored_call.disconnection_reason,
+        )
+        stored_call.call_metadata = self._merge_metadata(
+            stored_call.call_metadata,
+            extraction.metadata(),
+        )
         await self._ensure_dashboard_queue(
             call=stored_call,
             customer=customer,
             event_type=payload.event,
-            summary=analysis_summary,
-            call_analysis=call.call_analysis,
+            extraction=extraction,
         )
         await self.calls.commit()
+        logger.info(
+            "Retell event committed call_id=%s event=%s queue_needed=%s",
+            call.call_id,
+            payload.event,
+            extraction.needs_human,
+        )
 
     async def _match_customer(self, *, from_number: str, to_number: str) -> CustomerMatch:
         to_number_e164 = normalize_phone_e164(to_number)
         from_number_e164 = normalize_phone_e164(from_number)
         org_phone = await self.org_numbers.get_active_by_phone(to_number_e164)
         if org_phone is None:
+            logger.warning(
+                "Retell inbound organisation lookup failed from_number=%s to_number=%s",
+                from_number_e164,
+                to_number_e164,
+            )
             raise RetellOrganisationNotFoundError("No organisation mapped to Retell to_number")
         customer = await self.customers.get_by_org_and_phone(
             org_id=org_phone.org_id,
@@ -553,32 +771,62 @@ class RetellService:
         call: Call,
         customer: Customer | None,
         event_type: str,
-        summary: str | None,
-        call_analysis: dict[str, Any] | None,
-    ) -> DashboardQueue:
+        extraction: QueueExtraction,
+    ) -> DashboardQueue | None:
         queue_item = await self.dashboard_queue.get_by_source(source_type="call", source_id=call.id)
-        priority = self._queue_priority(call_analysis=call_analysis, summary=summary)
-        reason = self._queue_reason(event_type=event_type, summary=summary)
+        if not extraction.needs_human:
+            logger.info(
+                "Retell dashboard queue skipped call_id=%s reason=no_human_needed",
+                call.retell_call_id,
+            )
+            return queue_item
+        queue_metadata = self._merge_metadata(
+            {"event_type": event_type},
+            extraction.metadata(),
+        )
         if queue_item is None:
             queue_item = await self.dashboard_queue.create_for_call(
                 org_id=call.org_id,
                 customer_id=customer.id if customer else call.customer_id,
                 call_id=call.id,
-                priority=priority,
-                department=None,
-                reason=reason,
-                summary=summary,
-                tags=self._queue_tags(call_analysis),
-                sentiment=self._queue_sentiment(call_analysis),
-                queue_metadata={"event_type": event_type},
+                priority=extraction.priority,
+                department=extraction.department,
+                reason=extraction.reason,
+                summary=extraction.summary,
+                tags=extraction.signals,
+                sentiment=extraction.sentiment,
+                queue_metadata=queue_metadata,
+            )
+            logger.info(
+                "Retell dashboard queue created call_id=%s queue_item_id=%s priority=%s "
+                "department=%s",
+                call.retell_call_id,
+                queue_item.id,
+                queue_item.priority,
+                queue_item.department,
             )
         else:
             queue_item.customer_id = customer.id if customer else queue_item.customer_id
-            queue_item.priority = priority if priority == "urgent" else queue_item.priority
-            queue_item.reason = reason or queue_item.reason
-            queue_item.summary = summary or queue_item.summary
-            queue_item.tags = self._queue_tags(call_analysis) or queue_item.tags
-            queue_item.sentiment = self._queue_sentiment(call_analysis) or queue_item.sentiment
+            queue_item.priority = (
+                extraction.priority if extraction.priority == "urgent" else queue_item.priority
+            )
+            queue_item.department = extraction.department or queue_item.department
+            queue_item.reason = extraction.reason or queue_item.reason
+            queue_item.summary = extraction.summary or queue_item.summary
+            queue_item.tags = extraction.signals or queue_item.tags
+            queue_item.sentiment = extraction.sentiment or queue_item.sentiment
+            queue_item.queue_metadata = self._merge_metadata(
+                queue_item.queue_metadata,
+                queue_metadata,
+            )
+            logger.info(
+                "Retell dashboard queue updated call_id=%s queue_item_id=%s priority=%s "
+                "department=%s",
+                call.retell_call_id,
+                queue_item.id,
+                queue_item.priority,
+                queue_item.department,
+            )
 
         call.dashboard_queue_id = queue_item.id
         return queue_item
@@ -660,6 +908,75 @@ class RetellService:
         return None
 
     @staticmethod
+    def _demo_vehicle_by_vin(vehicle_vin: str) -> DemoVehicleRecord | None:
+        vin = _normalize_vehicle_identifier(vehicle_vin)
+        for record in DEMO_VEHICLE_RECORDS:
+            if vin == _normalize_vehicle_identifier(record.vin):
+                return record
+        return None
+
+    @staticmethod
+    def _next_demo_appointment(
+        *,
+        vehicle_vin: str,
+        customer_id: str,
+    ) -> AppointmentUpdateDetails | None:
+        vin = _normalize_vehicle_identifier(vehicle_vin)
+        matches: list[AppointmentUpdateDetails] = []
+        for record in DEMO_UPCOMING_APPOINTMENT_RECORDS:
+            if vin != _normalize_vehicle_identifier(record.vehicle_vin):
+                continue
+            if customer_id != record.customer_id:
+                continue
+            matches.append(
+                AppointmentUpdateDetails(
+                    appointment_id=record.appointment_id,
+                    status=record.status,
+                    starts_at=record.starts_at,
+                    ends_at=record.ends_at,
+                    department=record.department,
+                    advisor_name=record.advisor_name,
+                    location=record.location,
+                    customer_id=record.customer_id,
+                    customer_full_name=record.customer_full_name,
+                    vehicle_vin=record.vehicle_vin,
+                    registration_plate=record.registration_plate,
+                    vehicle_make=record.vehicle_make,
+                    vehicle_model=record.vehicle_model,
+                    reason=record.reason,
+                )
+            )
+
+        with DEMO_APPOINTMENT_LOCK:
+            for booking in DEMO_BOOKED_APPOINTMENTS.values():
+                if vin != _normalize_vehicle_identifier(booking.vehicle_vin):
+                    continue
+                if customer_id != booking.customer_id:
+                    continue
+                matches.append(
+                    AppointmentUpdateDetails(
+                        appointment_id=booking.appointment_id,
+                        status=booking.status,
+                        starts_at=booking.starts_at,
+                        ends_at=booking.ends_at,
+                        department=booking.department,
+                        advisor_name=booking.advisor_name,
+                        location=booking.location,
+                        customer_id=booking.customer_id,
+                        customer_full_name=None,
+                        vehicle_vin=booking.vehicle_vin,
+                        registration_plate=None,
+                        vehicle_make=None,
+                        vehicle_model=None,
+                        reason=booking.notes,
+                    )
+                )
+
+        if not matches:
+            return None
+        return sorted(matches, key=lambda item: item.starts_at)[0]
+
+    @staticmethod
     def _customer_name(customer: Customer | None) -> str | None:
         if customer is None:
             return None
@@ -707,6 +1024,19 @@ class RetellService:
             if custom_analysis:
                 metadata["custom_analysis_data"] = custom_analysis
         return metadata
+
+    @staticmethod
+    def _merge_metadata(
+        existing: dict[str, Any] | None,
+        updates: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        merged: dict[str, Any] = dict(existing or {})
+        for key, value in (updates or {}).items():
+            if isinstance(value, dict) and isinstance(merged.get(key), dict):
+                merged[key] = {**merged[key], **value}
+            else:
+                merged[key] = value
+        return merged
 
     @staticmethod
     def _queue_priority(
@@ -768,6 +1098,11 @@ def _normalize_vehicle_identifier(value: str | None) -> str:
     if not value:
         return ""
     return re.sub(r"[^A-Z0-9]", "", value.upper())
+
+
+def _identifier_suffix(value: str | None, *, length: int = 6) -> str:
+    identifier = _normalize_vehicle_identifier(value)
+    return identifier[-length:] if identifier else ""
 
 
 def _normalize_department(value: str) -> str:

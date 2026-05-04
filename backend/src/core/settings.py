@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     )
 
     APP_ENV: str = "development"
+    LOG_LEVEL: str = "INFO"
     DATABASE_URL: str = Field(..., description="Async SQLAlchemy database URL")
 
     AUTH0_DOMAIN: str = Field(..., description="Auth0 tenant domain")

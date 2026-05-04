@@ -184,3 +184,44 @@ class BookServiceAppointmentResponse(BaseModel):
     booked: bool
     message: str
     appointment: BookedServiceAppointment | None = None
+
+
+class AppointmentUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    vehicle_vin: str = Field(
+        description=(
+            "Verified vehicle VIN returned by verify_vehicle_identity. Always verify the "
+            "vehicle first, then pass the verified VIN here."
+        ),
+    )
+    customer_id: str = Field(
+        description=(
+            "Verified customer ID returned by verify_vehicle_identity. Use it to ensure "
+            "the appointment belongs to the caller."
+        ),
+    )
+
+
+class AppointmentUpdateDetails(BaseModel):
+    appointment_id: str
+    status: str
+    starts_at: str
+    ends_at: str
+    department: str
+    advisor_name: str
+    location: str
+    customer_id: str
+    customer_full_name: str | None = None
+    vehicle_vin: str
+    registration_plate: str | None = None
+    vehicle_make: str | None = None
+    vehicle_model: str | None = None
+    reason: str | None = None
+
+
+class AppointmentUpdateResponse(BaseModel):
+    found: bool
+    message: str
+    needs_callback: bool
+    appointment: AppointmentUpdateDetails | None = None
