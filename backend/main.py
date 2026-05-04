@@ -11,6 +11,7 @@ from src.messaging import router as messaging_router
 from src.reporting import router as reporting_router
 from src.routers.internal import router as internal_router
 from src.routers.organisations import router as organisations_router
+from src.routers.queue import router as queue_router
 from src.routers.users import configure_role_map
 from src.routers.users import router as users_router
 from src.services.auth0_management import (
@@ -95,6 +96,7 @@ async def auth0_error_handler(request: Request, exc: Auth0Error) -> JSONResponse
 
 app.include_router(organisations_router, tags=["Organisations"])
 app.include_router(users_router, tags=["Users"])
+app.include_router(queue_router, tags=["Queue"])
 app.include_router(internal_router, tags=["Internal"])
 
 

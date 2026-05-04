@@ -37,6 +37,7 @@ from src.schemas.retell import (
     VerifyVehicleIdentityRequest,
     VerifyVehicleIdentityResponse,
 )
+from src.services.queue_postprocessor import QueueExtraction, TranscriptQueuePostprocessor
 
 
 class RetellSignatureError(Exception):
@@ -271,6 +272,7 @@ class RetellService:
         self.customers = CustomerRepo(db)
         self.calls = CallRepo(db)
         self.dashboard_queue = DashboardQueueRepo(db)
+        self.queue_postprocessor = TranscriptQueuePostprocessor()
 
     def verify_signature(self, *, body: bytes, signature_header: str | None) -> None:
         verify_retell_signature(
@@ -416,7 +418,7 @@ class RetellService:
         dynamic_variables = self._dynamic_variables(match.customer, match.vehicle)
         metadata = self._metadata(match)
 
-        call = await self.calls.create(
+        await self.calls.create(
             org_id=match.org_phone_number.org_id,
             customer_id=match.customer.id if match.customer else None,
             retell_call_id=retell_call_id,
@@ -439,13 +441,6 @@ class RetellService:
                 "event_type": "call_inbound",
                 "profile_match_status": "matched" if match.customer else "new",
             },
-        )
-        await self._ensure_dashboard_queue(
-            call=call,
-            customer=match.customer,
-            event_type="call_inbound",
-            summary=None,
-            call_analysis=None,
         )
         await self.calls.commit()
 
@@ -525,12 +520,22 @@ class RetellService:
                 dynamic_variables or stored_call.dynamic_variables_snapshot
             )
             stored_call.call_metadata = call_metadata or stored_call.call_metadata
+        extraction = self.queue_postprocessor.extract(
+            transcript_text=stored_call.transcript_text,
+            transcript_json=stored_call.transcript_json,
+            analysis_summary=stored_call.analysis_summary,
+            call_analysis=call.call_analysis,
+            disconnection_reason=stored_call.disconnection_reason,
+        )
+        stored_call.call_metadata = self._merge_metadata(
+            stored_call.call_metadata,
+            extraction.metadata(),
+        )
         await self._ensure_dashboard_queue(
             call=stored_call,
             customer=customer,
             event_type=payload.event,
-            summary=analysis_summary,
-            call_analysis=call.call_analysis,
+            extraction=extraction,
         )
         await self.calls.commit()
 
@@ -553,32 +558,42 @@ class RetellService:
         call: Call,
         customer: Customer | None,
         event_type: str,
-        summary: str | None,
-        call_analysis: dict[str, Any] | None,
-    ) -> DashboardQueue:
+        extraction: QueueExtraction,
+    ) -> DashboardQueue | None:
         queue_item = await self.dashboard_queue.get_by_source(source_type="call", source_id=call.id)
-        priority = self._queue_priority(call_analysis=call_analysis, summary=summary)
-        reason = self._queue_reason(event_type=event_type, summary=summary)
+        if not extraction.needs_human:
+            return queue_item
+        queue_metadata = self._merge_metadata(
+            {"event_type": event_type},
+            extraction.metadata(),
+        )
         if queue_item is None:
             queue_item = await self.dashboard_queue.create_for_call(
                 org_id=call.org_id,
                 customer_id=customer.id if customer else call.customer_id,
                 call_id=call.id,
-                priority=priority,
-                department=None,
-                reason=reason,
-                summary=summary,
-                tags=self._queue_tags(call_analysis),
-                sentiment=self._queue_sentiment(call_analysis),
-                queue_metadata={"event_type": event_type},
+                priority=extraction.priority,
+                department=extraction.department,
+                reason=extraction.reason,
+                summary=extraction.summary,
+                tags=extraction.signals,
+                sentiment=extraction.sentiment,
+                queue_metadata=queue_metadata,
             )
         else:
             queue_item.customer_id = customer.id if customer else queue_item.customer_id
-            queue_item.priority = priority if priority == "urgent" else queue_item.priority
-            queue_item.reason = reason or queue_item.reason
-            queue_item.summary = summary or queue_item.summary
-            queue_item.tags = self._queue_tags(call_analysis) or queue_item.tags
-            queue_item.sentiment = self._queue_sentiment(call_analysis) or queue_item.sentiment
+            queue_item.priority = (
+                extraction.priority if extraction.priority == "urgent" else queue_item.priority
+            )
+            queue_item.department = extraction.department or queue_item.department
+            queue_item.reason = extraction.reason or queue_item.reason
+            queue_item.summary = extraction.summary or queue_item.summary
+            queue_item.tags = extraction.signals or queue_item.tags
+            queue_item.sentiment = extraction.sentiment or queue_item.sentiment
+            queue_item.queue_metadata = self._merge_metadata(
+                queue_item.queue_metadata,
+                queue_metadata,
+            )
 
         call.dashboard_queue_id = queue_item.id
         return queue_item
@@ -707,6 +722,19 @@ class RetellService:
             if custom_analysis:
                 metadata["custom_analysis_data"] = custom_analysis
         return metadata
+
+    @staticmethod
+    def _merge_metadata(
+        existing: dict[str, Any] | None,
+        updates: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        merged: dict[str, Any] = dict(existing or {})
+        for key, value in (updates or {}).items():
+            if isinstance(value, dict) and isinstance(merged.get(key), dict):
+                merged[key] = {**merged[key], **value}
+            else:
+                merged[key] = value
+        return merged
 
     @staticmethod
     def _queue_priority(
