@@ -319,7 +319,7 @@ async def list_org_members(
     current_org: Organisation = Depends(get_current_org),
     member: OrgMember = Depends(require_org_role("admin", "editor", "viewer")),
     db: AsyncSession = Depends(get_db),
-):
+) -> list[MemberResponse]:
     rows = (
         await db.execute(
             select(User, OrgMember)
@@ -339,7 +339,7 @@ async def update_user_profile(
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
-):
+) -> MemberResponse:
     target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == current_org.id,
@@ -385,7 +385,7 @@ async def update_user(
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
-):
+) -> MemberResponse:
     target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == current_org.id,
@@ -416,6 +416,7 @@ async def update_user(
     needs_db_update = False
     auth0_email: str | None = None
     auth0_name: str | None = None
+    needs_auth0_update = False
 
     # Stage role change (mirrored to Auth0 below)
     if body.role is not None and target_member.role != body.role:
@@ -437,16 +438,18 @@ async def update_user(
         state.new_role = body.role
         needs_db_update = True
 
-    # Stage profile fields
+    # Update user profile fields (both Auth0 and local DB)
     if body.display_name is not None and user.display_name != body.display_name:
         user.display_name = body.display_name
         auth0_name = body.display_name
         needs_db_update = True
+        needs_auth0_update = True
 
     if body.email is not None and user.email != body.email:
         user.email = body.email
         auth0_email = body.email
         needs_db_update = True
+        needs_auth0_update = True
 
     if body.avatar_url is not None and user.avatar_url != body.avatar_url:
         user.avatar_url = body.avatar_url
@@ -456,47 +459,30 @@ async def update_user(
         user.is_active = body.is_active
         needs_db_update = True
 
-    async def abort(reason: str) -> None:
-        await db.rollback()
-        await _undo_patch_auth0_changes(auth0, state, reason=reason)
+    # Update Auth0 first if needed
+    if needs_auth0_update:
+        try:
+            await auth0.update_user(
+                user.auth0_sub,
+                email=auth0_email,
+                name=auth0_name,
+            )
+        except Auth0NotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Auth0 user not found: {exc}",
+            ) from exc
+        except Auth0Error as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Auth0 update failed: {exc}",
+            ) from exc
 
-    try:
-        if auth0_email is not None or auth0_name is not None:
-            await auth0.update_user(state.auth0_sub, email=auth0_email, name=auth0_name)
-            state.email_pushed = auth0_email is not None
-            state.name_pushed = auth0_name is not None
-
-        if state.new_role is not None:
-            state.role_sync_attempted = True
-            await _set_auth0_app_role(auth0, state.auth0_sub, state.new_role)
-
-        if needs_db_update:
-            await db.commit()
-            await db.refresh(user)
-            await db.refresh(target_member)
-
-    except Auth0NotFoundError as exc:
-        await abort("auth0_not_found")
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Auth0 user not found: {exc}",
-        ) from exc
-    except Auth0Error as exc:
-        await abort("auth0_error")
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Auth0 update failed: {exc}",
-        ) from exc
-    except Exception as exc:
-        await abort("db_commit_failed")
-        logger.exception(
-            "PATCH /users db commit failed for auth0_sub=%s; Auth0 changes reversed",
-            state.auth0_sub,
-        )
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="User update failed during DB write; Auth0 changes were reversed",
-        ) from exc
+    # Update local database if needed
+    if needs_db_update:
+        await db.commit()
+        await db.refresh(user)
+        await db.refresh(target_member)
 
     return _to_member_response(user, target_member)
 
@@ -508,7 +494,7 @@ async def delete_user(
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
-):
+) -> Response:
     target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == current_org.id,

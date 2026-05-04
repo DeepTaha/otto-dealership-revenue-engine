@@ -1,16 +1,27 @@
+# IMPORTANT: Docker Compose interpolates these variables before service env_file
+# entries are loaded. The Makefile passes backend/.env via --env-file.
+# If running docker compose directly, use:
+# docker compose --env-file backend/.env up --build
+#
+# Required values:
+# POSTGRES_USER=postgres
+# POSTGRES_PASSWORD=postgres
+# POSTGRES_DB=otto_revenue_engine
+# DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/otto_revenue_engine
+
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_DB: otto_revenue_engine
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d otto_revenue_engine"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -28,7 +39,7 @@ services:
       - path: ./backend/.env
         required: false
     environment:
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/otto_revenue_engine
+      DATABASE_URL: ${DATABASE_URL}
     volumes:
       - ./backend:/app
       - backend_venv:/app/.venv

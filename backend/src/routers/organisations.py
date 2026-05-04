@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.jwt import TokenPayload
 from src.db import get_db
 from src.deps.auth import (
     Principal,
@@ -88,9 +89,9 @@ async def list_all_organisations(
 async def create_organisation(
     body: OrganisationCreate,
     user: User = Depends(get_current_user),
-    _perm=Depends(require_permission("create:orgs")),
+    _perm: TokenPayload = Depends(require_permission("create:orgs")),
     db: AsyncSession = Depends(get_db),
-):
+) -> OrganisationResponse:
     org = Organisation(name=body.name, slug=body.slug, created_by=user.id)
     db.add(org)
     try:
@@ -119,7 +120,7 @@ async def create_organisation(
 async def list_organisations(
     principal: Principal = Depends(get_principal),
     db: AsyncSession = Depends(get_db),
-):
+) -> list[OrganisationResponse]:
     """List organisations.
 
     User token → orgs the user is a member of (with their role).

@@ -79,11 +79,8 @@ cd backend && uv add --dev package-name
 # Re-sync exactly from pyproject.toml / uv.lock
 make backend-sync
 
-# Update the lockfile
+# Update the lockfile (also commit uv.lock)
 make backend-lock
-
-# Export requirements.txt for compatibility with non-uv tooling
-make backend-export
 ```
 
 Use `uv run ...` for backend commands so they execute inside the managed virtualenv:
@@ -110,6 +107,7 @@ The root pre-commit config scopes checks by path:
 - Python formatting/linting runs for `backend/**/*.py`
 - Frontend linting runs for `frontend/**`
 - Lightweight file hygiene checks run across the repo
+- GitGuardian secret scanning runs through `ggshield`
 
 You can run the hooks manually before pushing:
 
@@ -150,6 +148,32 @@ make check
 ## Docker
 
 The local Docker stack includes Postgres, Redis, the FastAPI backend, and the Vite frontend.
+
+Docker Compose needs the database variables while parsing `docker-compose.yml`, before
+service-level `env_file` entries are loaded. The Makefile handles this by running Compose
+with `--env-file backend/.env`.
+
+Before starting Docker, create the backend and frontend env files:
+
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+For Docker, keep these database values in `backend/.env`:
+
+```dotenv
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_DB=otto_revenue_engine
+DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/otto_revenue_engine
+```
+
+If you run Compose directly instead of using `make`, pass the backend env file explicitly:
+
+```bash
+docker compose --env-file backend/.env up --build
+```
 
 ```bash
 # Build images

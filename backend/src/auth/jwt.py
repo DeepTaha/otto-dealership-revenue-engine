@@ -6,7 +6,7 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from fastapi import HTTPException, status
@@ -146,7 +146,7 @@ class JwksClient:
                 async with httpx.AsyncClient(timeout=JWKS_FETCH_TIMEOUT_SECONDS) as client:
                     response = await client.get(self._jwks_url)
                 response.raise_for_status()
-                keys = response.json()
+                keys = cast(dict[str, Any], response.json())
                 if "keys" not in keys:
                     raise ValueError("JWKS response missing 'keys' array")
                 self._cached = keys

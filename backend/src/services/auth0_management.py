@@ -2,7 +2,7 @@ import asyncio
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -101,10 +101,10 @@ class Auth0ManagementClient:
                     body=_safe_json(response),
                 )
 
-            data = response.json()
+            data = cast(dict[str, Any], response.json())
             access_token = data.get("access_token")
             expires_in = int(data.get("expires_in", 3600))
-            if not access_token:
+            if not isinstance(access_token, str) or not access_token:
                 raise Auth0AuthError("Auth0 token response missing access_token", body=data)
 
             self._token = access_token
@@ -162,7 +162,7 @@ class Auth0ManagementClient:
                 "verify_email": False,
             },
         )
-        return response.json()
+        return cast(dict[str, Any], response.json())
 
     async def assign_role(self, auth0_sub: str, role_id: str) -> None:
         await self._request(

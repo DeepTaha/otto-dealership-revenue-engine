@@ -1,8 +1,10 @@
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import cast
 
-from fastapi import Cookie, Depends, Header, HTTPException, status
+from fastapi import Cookie, Depends, Header, HTTPException, Path, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,7 +32,9 @@ class ServiceIdentity:
 Principal = User | ServiceIdentity
 
 
-async def get_token_payload(credentials=Depends(bearer_scheme)) -> TokenPayload:
+async def get_token_payload(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+) -> TokenPayload:
     return await decode_access_token(credentials)
 
 
@@ -92,12 +96,13 @@ async def _maybe_autocreate_user(payload: TokenPayload, db: AsyncSession) -> Use
     except IntegrityError:
         # Race: another concurrent request inserted the same auth0_sub/email.
         await db.rollback()
-        user = await db.scalar(select(User).where(User.auth0_sub == payload.sub))
-        if user is None:
+        existing_user = await db.scalar(select(User).where(User.auth0_sub == payload.sub))
+        if existing_user is None:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="User auto-provisioning race: record missing after rollback",
             ) from None
+        user = existing_user
     else:
         await db.refresh(user)
     return user
@@ -120,7 +125,7 @@ async def get_current_user(
     return principal
 
 
-def require_permission(permission: str) -> Callable:
+def require_permission(permission: str) -> Callable[..., Awaitable[TokenPayload]]:
     """Authorize on either Auth0 RBAC `permissions` (user) or OAuth `scope` (M2M)."""
 
     async def guard(payload: TokenPayload = Depends(get_token_payload)) -> TokenPayload:
@@ -222,18 +227,36 @@ async def require_super_admin(user: User = Depends(get_current_user)) -> User:
     return user
 
 
-def require_org_role(*allowed_roles: str) -> Callable:
-    """Gate a route on org membership + role. User-only — M2M tokens have no membership."""
+def require_org_role(*allowed_roles: str) -> Callable[..., Awaitable[OrgMember]]:
+    """Org-membership check. User-only by design — M2M tokens have no org membership."""
 
-    async def guard(member: OrgMember = Depends(get_org_member)) -> OrgMember:
-        # Super admin passes all role checks unconditionally.
-        if member.role == get_settings().AUTH0_SUPER_ADMIN_ROLE_NAME:
-            return member
+    async def guard(
+        org_slug: str = Path(...),
+        user: User = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ) -> OrgMember:
+        row = (
+            await db.execute(
+                select(OrgMember, Organisation.is_active)
+                .join(Organisation, Organisation.id == OrgMember.org_id)
+                .where(Organisation.slug == org_slug, OrgMember.user_id == user.id)
+            )
+        ).first()
+        if not row:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Not a member of this organisation",
+            )
+        member, org_is_active = row
+        if not org_is_active:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="Organisation is disabled"
+            )
         if member.role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Requires role: {', '.join(allowed_roles)}",
             )
-        return member
+        return cast(OrgMember, member)
 
     return guard
