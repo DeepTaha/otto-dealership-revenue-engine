@@ -4,17 +4,15 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-
+from src.auth.jwt import jwks_client
 from src.booking import router as booking_router
 from src.core.settings import get_settings
 from src.messaging import router as messaging_router
 from src.reporting import router as reporting_router
 from src.routers.internal import router as internal_router
-from src.routers.users import router as users_router
-from src.voice import router as voice_router
 from src.routers.organisations import router as organisations_router
-from src.auth.jwt import jwks_client
-from src.routers.users import configure_role_map, router as users_router
+from src.routers.users import configure_role_map
+from src.routers.users import router as users_router
 from src.services.auth0_management import (
     Auth0AuthError,
     Auth0ConflictError,
@@ -23,6 +21,7 @@ from src.services.auth0_management import (
     shutdown_auth0_client,
 )
 from src.voice import router as voice_router
+
 logger = logging.getLogger(__name__)
 
 
