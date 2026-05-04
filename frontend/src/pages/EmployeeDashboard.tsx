@@ -163,13 +163,17 @@ export default function EmployeeDashboard() {
         /const data = \[[\s\S]*?\];\n\n\/\/ ==================== STATE/,
         `const data = ${JSON.stringify(items)};\n\n// ==================== STATE`,
       )
+      .split('<button class="play-btn" onclick="togglePlay(this)">▶</button>')
+      .join(
+        '<button class="play-btn" onclick="togglePlay(this)" aria-label="Play call recording">${playIcon()}</button>',
+      )
       .replace(
         '<div class="player">',
         '<div class="player" data-audio-url="${d.audioUrl||\'\'}">',
       )
       .replace(
         "<span id=\"progTime\">0:00 / 0:${(d.transcript.length*10).toString().padStart(2,'0')}</span>",
-        "<span id=\"progTime\">0:00 / 0:${(d.transcript.length*10).toString().padStart(2,'0')}</span><select class=\"select audio-speed\" title=\"Playback speed\"><option value=\"0.75\">0.75x</option><option value=\"1\" selected>1x</option><option value=\"1.25\">1.25x</option><option value=\"1.5\">1.5x</option><option value=\"2\">2x</option></select>",
+        "<span id=\"progTime\">0:00 / ${formatAudioTime(Math.max(1,d.transcript.length)*10)}</span><button class=\"audio-speed\" type=\"button\" title=\"Playback speed\" onclick=\"cycleAudioSpeed(this)\">1x</button>",
       )
       .split("?'AI Agent':'Human'")
       .join("?'AI Agent':'Agent'")
@@ -185,15 +189,16 @@ export default function EmployeeDashboard() {
   const progress = player?.querySelector('.progress');
   const speed = player?.querySelector('.audio-speed');
   if(!audioUrl){
-    btn.textContent = btn.textContent==='▶' ? '⏸' : '▶';
+    const playing = btn.dataset.playing !== 'true';
+    setPlayButtonState(btn, playing);
     if(!fill) return;
     const cur = parseInt(fill.style.width||'0',10);
-    if(btn.textContent === '⏸'){
+    if(playing){
       let p = cur;
       btn._iv = setInterval(() => {
         p = Math.min(100, p+4);
         fill.style.width = p+'%';
-        if(p>=100){ clearInterval(btn._iv); btn.textContent='▶'; }
+        if(p>=100){ clearInterval(btn._iv); setPlayButtonState(btn, false); }
       }, 200);
     } else {
       clearInterval(btn._iv);
@@ -203,7 +208,7 @@ export default function EmployeeDashboard() {
   if(!btn._audio){
     btn._audio = new Audio(audioUrl);
     btn._audio.preload = 'metadata';
-    btn._audio.playbackRate = speed ? parseFloat(speed.value || '1') : 1;
+    btn._audio.playbackRate = speed ? parseFloat(speed.dataset.speed || '1') : 1;
     if(progress && !progress._seekBound){
       progress._seekBound = true;
       progress.style.cursor = 'pointer';
@@ -217,8 +222,8 @@ export default function EmployeeDashboard() {
     }
     if(speed && !speed._speedBound){
       speed._speedBound = true;
-      speed.addEventListener('change', () => {
-        if(btn._audio) btn._audio.playbackRate = parseFloat(speed.value || '1');
+      speed.addEventListener('click', () => {
+        if(btn._audio) btn._audio.playbackRate = parseFloat(speed.dataset.speed || '1');
       });
     }
     btn._audio.addEventListener('timeupdate', () => {
@@ -228,7 +233,7 @@ export default function EmployeeDashboard() {
       if(time) time.textContent = formatAudioTime(current) + ' / ' + (duration ? formatAudioTime(duration) : '—:—');
     });
     btn._audio.addEventListener('ended', () => {
-      btn.textContent = '▶';
+      setPlayButtonState(btn, false);
       if(fill) fill.style.width = '100%';
     });
     btn._audio.addEventListener('loadedmetadata', () => {
@@ -237,13 +242,39 @@ export default function EmployeeDashboard() {
   }
   if(btn._audio.paused){
     document.querySelectorAll('.play-btn').forEach(other => {
-      if(other !== btn && other._audio){ other._audio.pause(); other.textContent = '▶'; }
+      if(other !== btn && other._audio){ other._audio.pause(); setPlayButtonState(other, false); }
     });
-    btn._audio.play().then(() => { btn.textContent = '⏸'; }).catch(() => { btn.textContent = '▶'; });
+    btn._audio.play().then(() => { setPlayButtonState(btn, true); }).catch(() => { setPlayButtonState(btn, false); });
   } else {
     btn._audio.pause();
-    btn.textContent = '▶';
+    setPlayButtonState(btn, false);
   }
+}
+
+window.cycleAudioSpeed = function cycleAudioSpeed(btn){
+  const speeds = [1, 1.25, 1.5, 1.75];
+  const current = parseFloat(btn.dataset.speed || '1');
+  const index = speeds.indexOf(current);
+  const next = speeds[(index + 1) % speeds.length];
+  btn.dataset.speed = String(next);
+  btn.textContent = next + 'x';
+  const player = btn.closest('.player');
+  const play = player?.querySelector('.play-btn');
+  if(play && play._audio) play._audio.playbackRate = next;
+}
+
+function playIcon(){
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.75v12.5c0 .72.78 1.17 1.4.8l10.2-6.25a.93.93 0 0 0 0-1.6L9.4 4.95a.93.93 0 0 0-1.4.8z"/></svg>';
+}
+
+function pauseIcon(){
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.25 5.5h3.2v13h-3.2zM13.55 5.5h3.2v13h-3.2z"/></svg>';
+}
+
+function setPlayButtonState(btn, isPlaying){
+  btn.dataset.playing = isPlaying ? 'true' : 'false';
+  btn.setAttribute('aria-label', isPlaying ? 'Pause call recording' : 'Play call recording');
+  btn.innerHTML = isPlaying ? pauseIcon() : playIcon();
 }
 
 function formatAudioTime(seconds){

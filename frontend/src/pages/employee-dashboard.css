@@ -156,10 +156,16 @@
 .employee-dashboard .panel {background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:14px}
 .employee-dashboard .panel h3 {font-size:13px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .employee-dashboard .panel h3 .meta {color:var(--mute);font-weight:400;font-size:11px;margin-left:auto}
-.employee-dashboard .player {background:#1e293b;color:#fff;padding:9px 13px;border-radius:8px;display:flex;gap:10px;align-items:center;margin-bottom:12px;font-size:12px}
-.employee-dashboard .play-btn {width:26px;height:26px;border-radius:50%;background:var(--indigo);color:#fff;border:0;display:inline-flex;align-items:center;justify-content:center}
-.employee-dashboard .progress {flex:1;height:4px;background:rgba(255,255,255,.2);border-radius:999px;overflow:hidden}
-.employee-dashboard .progress-fill {background:var(--indigo);height:100%;width:0%;transition:width .15s}
+.employee-dashboard .player {background:#1e293b;color:#fff;padding:10px 12px;border-radius:10px;display:flex;gap:12px;align-items:center;margin-bottom:12px;font-size:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.employee-dashboard .play-btn {width:34px;height:34px;border-radius:50%;background:linear-gradient(180deg,#6366f1,#4f46e5);color:#fff;border:1px solid rgba(255,255,255,.22);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(79,70,229,.35),inset 0 1px 0 rgba(255,255,255,.28);transition:transform .12s,box-shadow .12s,background .12s;flex-shrink:0}
+.employee-dashboard .play-btn:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(79,70,229,.42),inset 0 1px 0 rgba(255,255,255,.32)}
+.employee-dashboard .play-btn:active{transform:translateY(0) scale(.97)}
+.employee-dashboard .play-btn svg{width:15px;height:15px;fill:currentColor;display:block}
+.employee-dashboard .progress {flex:1;height:5px;background:rgba(255,255,255,.24);border-radius:999px;overflow:hidden;position:relative}
+.employee-dashboard .progress::after{content:'';position:absolute;inset:-8px 0}
+.employee-dashboard .progress-fill {background:linear-gradient(90deg,#6366f1,#8b5cf6);height:100%;width:0%;transition:width .12s;box-shadow:0 0 14px rgba(99,102,241,.55)}
+.employee-dashboard .audio-speed{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff;border-radius:8px;min-width:48px;height:32px;padding:0 10px;font-weight:700;font-size:12px;line-height:1;display:inline-flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.employee-dashboard .audio-speed:hover{background:rgba(255,255,255,.16)}
 .employee-dashboard .turn {display:grid;grid-template-columns:62px 82px 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--soft);font-size:12.5px}
 .employee-dashboard .turn:first-of-type {border-top:0}
 .employee-dashboard .t-time {color:var(--mute);font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
