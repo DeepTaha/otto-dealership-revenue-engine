@@ -14,7 +14,7 @@ import pytest
 
 from src.auth.jwt import TokenPayload
 
-ROLES_CLAIM = "https://myapp.com/roles"
+ROLES_CLAIM = "http://localhost:5173/roles"
 
 
 def _super_admin_payload(sub: str) -> TokenPayload:
