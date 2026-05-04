@@ -205,28 +205,115 @@ def _transcript_turns(
     metadata_turns: object,
     transcript_json: dict[str, Any] | list[Any] | None,
 ) -> list[QueueTranscriptTurn]:
-    raw_turns: object = metadata_turns
-    if not raw_turns and isinstance(transcript_json, list):
-        raw_turns = transcript_json
+    metadata = _transcript_turn_list(metadata_turns)
+    raw = _transcript_turn_list(_raw_transcript_turns(transcript_json))
+    if raw and _has_word_offsets(transcript_json):
+        return _merge_transcript_highlights(raw, metadata)
+    if metadata:
+        return metadata
+    return raw
+
+
+def _raw_transcript_turns(transcript_json: dict[str, Any] | list[Any] | None) -> object:
+    if isinstance(transcript_json, list):
+        return transcript_json
+    if isinstance(transcript_json, dict):
+        return transcript_json.get("turns") or transcript_json.get("transcript")
+    return None
+
+
+def _transcript_turn_list(raw_turns: object) -> list[QueueTranscriptTurn]:
     if not isinstance(raw_turns, list):
         return []
     turns: list[QueueTranscriptTurn] = []
     for item in raw_turns:
         if not isinstance(item, dict):
             continue
-        text = item.get("text")
+        text = item.get("text") or item.get("content") or item.get("message")
         if not isinstance(text, str) or not text.strip():
             continue
         speaker = str(item.get("spk") or item.get("role") or item.get("speaker") or "customer")
         turns.append(
             QueueTranscriptTurn(
-                t=str(item.get("t") or item.get("time") or item.get("timestamp") or ""),
+                t=_transcript_timestamp(item),
                 spk=_speaker(speaker),
-                text=text,
+                text=text.strip(),
                 hi=bool(item.get("hi", False)),
             )
         )
     return turns
+
+
+def _transcript_timestamp(item: dict[str, Any]) -> str:
+    for key in ("t", "time", "timestamp"):
+        value = item.get(key)
+        if value is not None and str(value).strip():
+            return str(value).strip()
+
+    words = item.get("words")
+    if isinstance(words, list):
+        for word in words:
+            if not isinstance(word, dict):
+                continue
+            seconds = _nonnegative_seconds(word.get("start"))
+            if seconds is not None:
+                return _format_seconds(seconds)
+    return ""
+
+
+def _nonnegative_seconds(value: object) -> float | None:
+    if isinstance(value, int | float) and value >= 0:
+        return float(value)
+    if isinstance(value, str) and value.strip():
+        try:
+            seconds = float(value)
+        except ValueError:
+            return None
+        if seconds >= 0:
+            return seconds
+    return None
+
+
+def _format_seconds(seconds: float) -> str:
+    return f"{seconds:.3f}".rstrip("0").rstrip(".")
+
+
+def _has_word_offsets(transcript_json: dict[str, Any] | list[Any] | None) -> bool:
+    raw_turns = _raw_transcript_turns(transcript_json)
+    if not isinstance(raw_turns, list):
+        return False
+    for item in raw_turns:
+        if not isinstance(item, dict):
+            continue
+        words = item.get("words")
+        if not isinstance(words, list):
+            continue
+        if any(
+            isinstance(word, dict) and _nonnegative_seconds(word.get("start")) is not None
+            for word in words
+        ):
+            return True
+    return False
+
+
+def _merge_transcript_highlights(
+    raw: list[QueueTranscriptTurn],
+    metadata: list[QueueTranscriptTurn],
+) -> list[QueueTranscriptTurn]:
+    if not metadata:
+        return raw
+    highlighted: list[QueueTranscriptTurn] = []
+    for index, turn in enumerate(raw):
+        metadata_turn = metadata[index] if index < len(metadata) else None
+        highlighted.append(
+            QueueTranscriptTurn(
+                t=turn.t,
+                spk=turn.spk,
+                text=turn.text,
+                hi=metadata_turn.hi if metadata_turn is not None else turn.hi,
+            )
+        )
+    return highlighted
 
 
 def _speaker(value: str) -> Literal["customer", "ai", "agent"]:

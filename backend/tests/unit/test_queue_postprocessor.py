@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from src.core.settings import get_settings
 from src.models import Call, Customer, DashboardQueue, Vehicle
-from src.routers.queue import _queue_item_response
+from src.routers.queue import _queue_item_response, _transcript_turns
 from src.services.queue_postprocessor import QueueExtraction, TranscriptQueuePostprocessor
 from src.services.retell import RetellService
 
@@ -62,6 +62,59 @@ def test_extracts_autonomous_booking_without_queue_need() -> None:
     assert result.reason == "Booking request"
     assert result.priority == "normal"
     assert result.recommended_action is None
+
+
+def test_extract_uses_retell_word_start_for_transcript_turn_timestamps() -> None:
+    extractor = TranscriptQueuePostprocessor()
+
+    result = extractor.extract(
+        transcript_text=None,
+        transcript_json=[
+            {
+                "role": "agent",
+                "content": "Thanks for calling.",
+                "words": [
+                    {"word": "Thanks", "start": 1.319, "end": 1.684},
+                    {"word": "for", "start": 1.684, "end": 1.826},
+                ],
+            },
+            {
+                "role": "user",
+                "content": "I need to reschedule.",
+                "words": [{"word": "I", "start": "15.245", "end": 15.31}],
+            },
+        ],
+        analysis_summary=None,
+        call_analysis=None,
+    )
+
+    assert result.transcript[0].t == "1.319"
+    assert result.transcript[0].spk == "agent"
+    assert result.transcript[1].t == "15.245"
+
+
+def test_queue_detail_transcript_prefers_retell_word_offsets_over_metadata() -> None:
+    turns = _transcript_turns(
+        [
+            {"t": "", "spk": "agent", "text": "Thanks for calling.", "hi": True},
+            {"t": "", "spk": "customer", "text": "I need to reschedule.", "hi": False},
+        ],
+        [
+            {
+                "role": "agent",
+                "content": "Thanks for calling.",
+                "words": [{"word": "Thanks", "start": 1.319, "end": 1.684}],
+            },
+            {
+                "role": "user",
+                "content": "I need to reschedule.",
+                "words": [{"word": "I", "start": 145.972, "end": 146.1}],
+            },
+        ],
+    )
+
+    assert [turn.t for turn in turns] == ["1.319", "145.972"]
+    assert turns[0].hi is True
 
 
 def test_queue_response_exposes_prototype_core_fields_as_camel_case() -> None:

@@ -6,6 +6,28 @@ import { useApi } from '../hooks/useApi'
 
 const orgSlug = import.meta.env.VITE_ORG_SLUG ?? 'default'
 
+const bodyMarkup = bodyHtml
+  .replace(
+    '<span class="fb-section-title">Channel</span>',
+    '<span class="fb-section-title with-hint">Channel <span class="shortcut-cluster"><span class="kbd">←</span><span class="kbd">→</span></span></span>',
+  )
+  .replace(
+    '<span class="fb-section-title">Status</span>',
+    '<span class="fb-section-title with-hint">Status <span class="shortcut-cluster"><span class="kbd">←</span><span class="kbd">→</span></span></span>',
+  )
+  .replace(
+    '<input id="searchIn" placeholder="Search name, plate, phone, reason, or keyword..."/>',
+    '<input id="searchIn" placeholder="Search name, plate, phone, reason, or keyword..."/><span class="search-shortcuts"><span class="kbd">/</span><span class="kbd">⌘K</span></span>',
+  )
+  .replace(
+    '<span class="fb-section-title">Filter</span>',
+    '<span class="fb-section-title with-hint">Filter <span class="shortcut-cluster"><span class="kbd">←</span><span class="kbd">→</span></span></span>',
+  )
+  .replace(
+    '<span class="fb-section-title">Sort</span>',
+    '<span class="fb-section-title with-hint">Sort <span class="shortcut-cluster"><span class="kbd">←</span><span class="kbd">→</span></span></span>',
+  )
+
 type QueueStatus = 'open' | 'resolved' | 'ignored'
 
 type QueueCustomer = {
@@ -163,6 +185,26 @@ export default function EmployeeDashboard() {
         /const data = \[[\s\S]*?\];\n\n\/\/ ==================== STATE/,
         `const data = ${JSON.stringify(items)};\n\n// ==================== STATE`,
       )
+      .replace(
+        '<div class="card ${urg} ${sel} ${status}" data-id="${d.id}">',
+        '<div class="card ${urg} ${sel} ${status}" data-id="${d.id}" role="button" tabindex="0">',
+      )
+      .replace(
+        '<span>${items.length} ${statusLabel} · sorted ${state.sort}</span>',
+        '<span>${items.length} ${statusLabel} · sorted ${state.sort} <span class="queue-nav-hint"><span class="kbd">↑</span><span class="kbd">↓</span></span></span>',
+      )
+      .replace(
+        '<button class="d-close" title="Close (Esc)">✕ Close</button>',
+        '<button class="d-close" title="Close (Esc)">✕ Close <span class="key-hint">Esc</span></button>',
+      )
+      .replace(
+        "${status === 'open' ? '<button class=\"btn success\" data-act=\"resolve\">✓ Resolve</button><button class=\"btn muted\" data-act=\"ignore\">⊘ Ignore</button>' : '<button class=\"btn\" data-act=\"reopen\">↻ Reopen</button>'}",
+        "${status === 'open' ? '<button class=\"btn success\" data-act=\"resolve\">✓ Resolve <span class=\"key-hint\">R</span></button><button class=\"btn muted\" data-act=\"ignore\">⊘ Ignore <span class=\"key-hint\">I</span></button>' : '<button class=\"btn\" data-act=\"reopen\">↻ Reopen <span class=\"key-hint\">U</span></button>'}",
+      )
+      .replace(
+        '<button class="tab ${state.tab===\'vehicle\'?\'active\':\'\'}" data-tab="vehicle">Vehicle & service</button>\n    </div>',
+        '<button class="tab ${state.tab===\'vehicle\'?\'active\':\'\'}" data-tab="vehicle">Vehicle & service</button>\n      <span class="tabs-keyhint"><span class="kbd">←</span><span class="kbd">→</span></span>\n    </div>',
+      )
       .split('<button class="play-btn" onclick="togglePlay(this)">▶</button>')
       .join(
         '<button class="play-btn" onclick="togglePlay(this)" aria-label="Play call recording">${playIcon()}</button>',
@@ -179,6 +221,15 @@ export default function EmployeeDashboard() {
       .join("?'AI Agent':'Agent'")
       .split("?'Customer':t.spk==='ai'?'AI':'Human'")
       .join("?'Customer':t.spk==='ai'?'AI':'Agent'")
+      .replace('d.transcript.map(t =>', 'd.transcript.map((t, idx) =>')
+      .replace(
+        "<div class=\"t-time\">${t.t}</div>\n            <div class=\"t-spk ${t.spk}\">${t.spk==='customer'?'Customer':t.spk==='ai'?'AI Agent':'Agent'}</div>",
+        "<div class=\"t-jump\"><button class=\"turn-play\" type=\"button\" onclick=\"seekTranscriptTurn(this)\" data-seek=\"${turnSeekSeconds(t.t,d.transcript,idx)}\" aria-label=\"Play from ${formatAudioTime(turnSeekSeconds(t.t,d.transcript,idx))}\">${playIcon()}</button><span>${formatAudioTime(turnSeekSeconds(t.t,d.transcript,idx))}</span></div>\n            <div class=\"t-spk ${t.spk}\">${t.spk==='customer'?'Customer':t.spk==='ai'?'AI Agent':'Agent'}</div>",
+      )
+      .replace(
+        "<div class=\"turn\">\n            <div class=\"t-jump\">",
+        "<div class=\"turn\" data-turn-start=\"${turnSeekSeconds(t.t,d.transcript,idx)}\">\n            <div class=\"t-jump\">",
+      )
       .replace(
         /function togglePlay\(btn\)\{[\s\S]*?\n\}/,
         `window.togglePlay = function togglePlay(btn){
@@ -231,10 +282,12 @@ export default function EmployeeDashboard() {
       const current = btn._audio.currentTime || 0;
       if(fill && duration) fill.style.width = Math.min(100, (current / duration) * 100) + '%';
       if(time) time.textContent = formatAudioTime(current) + ' / ' + (duration ? formatAudioTime(duration) : '—:—');
+      updateActiveTranscriptTurn(player, current);
     });
     btn._audio.addEventListener('ended', () => {
       setPlayButtonState(btn, false);
       if(fill) fill.style.width = '100%';
+      clearActiveTranscriptTurn(player);
     });
     btn._audio.addEventListener('loadedmetadata', () => {
       if(time) time.textContent = '0:00 / ' + formatAudioTime(btn._audio.duration || 0);
@@ -242,12 +295,17 @@ export default function EmployeeDashboard() {
   }
   if(btn._audio.paused){
     document.querySelectorAll('.play-btn').forEach(other => {
-      if(other !== btn && other._audio){ other._audio.pause(); setPlayButtonState(other, false); }
+      if(other !== btn && other._audio){
+        other._audio.pause();
+        setPlayButtonState(other, false);
+        clearActiveTranscriptTurn(other.closest('.player'));
+      }
     });
     btn._audio.play().then(() => { setPlayButtonState(btn, true); }).catch(() => { setPlayButtonState(btn, false); });
   } else {
     btn._audio.pause();
     setPlayButtonState(btn, false);
+    clearActiveTranscriptTurn(player);
   }
 }
 
@@ -261,6 +319,75 @@ window.cycleAudioSpeed = function cycleAudioSpeed(btn){
   const player = btn.closest('.player');
   const play = player?.querySelector('.play-btn');
   if(play && play._audio) play._audio.playbackRate = next;
+}
+
+window.seekTranscriptTurn = function seekTranscriptTurn(btn){
+  const panel = btn.closest('.panel');
+  const play = panel?.querySelector('.player .play-btn');
+  const seconds = parseFloat(btn.dataset.seek || '0');
+  if(!play || !Number.isFinite(seconds)) return;
+  if(!play._audio) window.togglePlay(play);
+  const seek = () => {
+    if(!play._audio) return;
+    const duration = play._audio.duration || 0;
+    play._audio.currentTime = duration ? Math.min(seconds, duration) : seconds;
+    updateActiveTranscriptTurn(play.closest('.player'), play._audio.currentTime || seconds);
+    if(play._audio.paused){
+      play._audio.play().then(() => setPlayButtonState(play, true)).catch(() => setPlayButtonState(play, false));
+    } else {
+      setPlayButtonState(play, true);
+    }
+  };
+  if(play._audio && Number.isFinite(play._audio.duration) && play._audio.duration > 0) seek();
+  else if(play._audio) play._audio.addEventListener('loadedmetadata', seek, {once:true});
+}
+
+function turnSeekSeconds(value, turns, index){
+  const fallback = Math.max(0, index || 0) * 10;
+  if(value === undefined || value === null || value === '') return fallback;
+  const raw = String(value).trim();
+  if(/^\\d+(\\.\\d+)?$/.test(raw)) return Math.max(0, Number(raw));
+  const parts = raw.split(':').map(part => Number(part));
+  if(parts.some(part => Number.isNaN(part))) return fallback;
+  if(parts.length === 2) return Math.max(0, parts[0] * 60 + parts[1]);
+  if(parts.length === 3){
+    const current = parts[0] * 3600 + parts[1] * 60 + parts[2];
+    const firstRaw = turns && turns[0] && turns[0].t ? String(turns[0].t).trim() : '';
+    const firstParts = firstRaw.split(':').map(part => Number(part));
+    if(firstParts.length === 3 && firstParts.every(part => !Number.isNaN(part))){
+      const first = firstParts[0] * 3600 + firstParts[1] * 60 + firstParts[2];
+      return Math.max(0, current - first);
+    }
+    return Math.max(0, current);
+  }
+  return fallback;
+}
+
+function updateActiveTranscriptTurn(player, current){
+  const panel = player?.closest('.panel');
+  if(!panel) return;
+  const turns = Array.from(panel.querySelectorAll('.turn[data-turn-start]'));
+  if(!turns.length) return;
+  let active = null;
+  for(const turn of turns){
+    const start = parseFloat(turn.dataset.turnStart || '');
+    if(!Number.isFinite(start)) continue;
+    if(start <= current + 0.25) active = turn;
+    else break;
+  }
+  clearActiveTranscriptTurn(player);
+  if(active){
+    active.classList.add('playing');
+    const jump = active.querySelector('.turn-play');
+    if(jump) jump.setAttribute('aria-current', 'true');
+  }
+}
+
+function clearActiveTranscriptTurn(player){
+  const panel = player?.closest('.panel');
+  if(!panel) return;
+  panel.querySelectorAll('.turn.playing').forEach(turn => turn.classList.remove('playing'));
+  panel.querySelectorAll('.turn-play[aria-current="true"]').forEach(btn => btn.removeAttribute('aria-current'));
 }
 
 function playIcon(){
@@ -284,6 +411,157 @@ function formatAudioTime(seconds){
   return m + ':' + s;
 }`,
       )
+      .replace(
+        /document\.addEventListener\('keydown', \(e\) => \{[\s\S]*?\n\}\);/,
+        `if(globalThis.__ottoQueueKeydownCleanup) globalThis.__ottoQueueKeydownCleanup();
+
+const queueKeydownHandler = (e) => {
+  const active = globalThis.document.activeElement;
+  const tag = active?.tagName;
+  const isTextInput = tag === 'INPUT' || tag === 'TEXTAREA' || active?.isContentEditable;
+  const isSelect = tag === 'SELECT';
+  const isLeft = e.key === 'ArrowLeft' || e.key === 'h';
+  const isRight = e.key === 'ArrowRight' || e.key === 'l';
+  const isUp = e.key === 'ArrowUp' || e.key === 'k';
+  const isDown = e.key === 'ArrowDown' || e.key === 'j';
+
+  if(!isTextInput && (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k'))){
+    e.preventDefault();
+    focusSearch();
+    return;
+  }
+
+  if(e.key === 'Escape'){ closeDetail(); return; }
+  if(root.querySelector('.modal-overlay')) return;
+  if(isTextInput) return;
+
+  if((e.key === 'Enter' || e.key === ' ') && active?.closest('.card')){
+    e.preventDefault();
+    const card = active.closest('.card');
+    state.selectedId = parseInt(card.dataset.id, 10);
+    state.tab = state.tab || 'conversation';
+    state.expandedHist = null;
+    render();
+    focusSelectedCard();
+    return;
+  }
+
+  if(isSelect){
+    if(isLeft || isRight){
+      e.preventDefault();
+      cycleSelect(active, isRight ? 1 : -1);
+    }
+    return;
+  }
+
+  if(isUp || isDown){
+    e.preventDefault();
+    moveQueueSelection(isDown ? 1 : -1);
+    return;
+  }
+
+  if(isLeft || isRight){
+    e.preventDefault();
+    const delta = isRight ? 1 : -1;
+    if(active?.closest('#chanTabs')){ cycleChannel(delta); return; }
+    if(active?.closest('#statusTabs')){ cycleStatus(delta); return; }
+    if(active?.closest('.filterbar')){ moveFilterFocus(delta); return; }
+    cycleDetailTab(delta);
+    return;
+  }
+
+  if((e.key === 'r' || e.key === 'R') && state.selectedId){ state.statusMap[state.selectedId] = 'resolved'; render(); }
+  if((e.key === 'i' || e.key === 'I') && state.selectedId){ state.statusMap[state.selectedId] = 'ignored'; render(); }
+  if((e.key === 'u' || e.key === 'U') && state.selectedId){ delete state.statusMap[state.selectedId]; render(); }
+};
+
+globalThis.document.addEventListener('keydown', queueKeydownHandler);
+globalThis.__ottoQueueKeydownCleanup = () => globalThis.document.removeEventListener('keydown', queueKeydownHandler);
+
+function moveQueueSelection(delta){
+  const items = applyFilters();
+  if(!items.length) return;
+  const idx = items.findIndex(x => x.id === state.selectedId);
+  let next = idx === -1 ? 0 : idx + delta;
+  next = Math.max(0, Math.min(items.length - 1, next));
+  state.selectedId = items[next].id;
+  state.tab = state.tab || 'conversation';
+  state.expandedHist = null;
+  render();
+  focusSelectedCard();
+}
+
+function focusSelectedCard(){
+  setTimeout(() => {
+    const card = root.querySelector('.card[data-id="' + state.selectedId + '"]');
+    if(card){
+      card.focus({preventScroll:true});
+      card.scrollIntoView({block:'nearest'});
+    }
+  }, 0);
+}
+
+function cycleChannel(delta){
+  const values = Array.from(root.querySelectorAll('#chanTabs .fb-tab')).map(btn => btn.dataset.ch).filter(Boolean);
+  if(!values.length) return;
+  const idx = Math.max(0, values.indexOf(state.channel));
+  const next = values[(idx + delta + values.length) % values.length];
+  state.channel = next;
+  render();
+  focusSelector('#chanTabs .fb-tab[data-ch="' + next + '"]');
+}
+
+function cycleStatus(delta){
+  const values = Array.from(root.querySelectorAll('#statusTabs .fb-tab')).map(btn => btn.dataset.st).filter(Boolean);
+  if(!values.length) return;
+  const idx = Math.max(0, values.indexOf(state.status));
+  const next = values[(idx + delta + values.length) % values.length];
+  state.status = next;
+  render();
+  focusSelector('#statusTabs .fb-tab[data-st="' + next + '"]');
+}
+
+function cycleDetailTab(delta){
+  if(!state.selectedId) return;
+  const tabs = Array.from(root.querySelectorAll('.tabs .tab')).map(tab => tab.dataset.tab).filter(Boolean);
+  if(!tabs.length) return;
+  const idx = Math.max(0, tabs.indexOf(state.tab));
+  const next = tabs[(idx + delta + tabs.length) % tabs.length];
+  state.tab = next;
+  state.expandedHist = null;
+  renderDetail();
+  focusSelector('.tabs .tab[data-tab="' + next + '"]');
+}
+
+function cycleSelect(select, delta){
+  const options = Array.from(select.options || []);
+  if(!options.length) return;
+  const next = (select.selectedIndex + delta + options.length) % options.length;
+  select.selectedIndex = next;
+  select.dispatchEvent(new globalThis.Event('change', {bubbles:true}));
+  focusSelector('#' + select.id);
+}
+
+function moveFilterFocus(delta){
+  const controls = Array.from(root.querySelectorAll('#chanTabs .fb-tab, #statusTabs .fb-tab, #deptSel, #urgentBtn, #mineBtn, #sortSel'));
+  if(!controls.length) return;
+  const active = globalThis.document.activeElement;
+  const idx = controls.indexOf(active);
+  const next = controls[(Math.max(0, idx) + delta + controls.length) % controls.length];
+  next.focus();
+}
+
+function focusSelector(selector){
+  setTimeout(() => root.querySelector(selector)?.focus(), 0);
+}
+
+function focusSearch(){
+  const input = root.querySelector('#searchIn');
+  if(!input) return;
+  input.focus();
+  input.select();
+}`,
+      )
   }, [items])
 
   useEffect(() => {
@@ -304,6 +582,10 @@ function formatAudioTime(seconds){
       scoped(root)
     } catch (e) {
       console.warn('Employee dashboard script error:', e)
+    }
+    return () => {
+      const dashboardWindow = window as Window & { __ottoQueueKeydownCleanup?: () => void }
+      dashboardWindow.__ottoQueueKeydownCleanup?.()
     }
   }, [hydratedScript])
 
@@ -329,7 +611,7 @@ function formatAudioTime(seconds){
       key={items.map((item) => item.queueItemId).join(':')}
       ref={ref}
       className="employee-dashboard"
-      dangerouslySetInnerHTML={{ __html: bodyHtml }}
+      dangerouslySetInnerHTML={{ __html: bodyMarkup }}
     />
   )
 }

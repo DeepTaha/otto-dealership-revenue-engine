@@ -187,12 +187,40 @@ class TranscriptQueuePostprocessor:
     def _turn_from_mapping(self, item: dict[str, Any]) -> TranscriptTurn:
         text = str(item.get("text") or item.get("content") or item.get("message") or "").strip()
         return TranscriptTurn(
-            t=str(item.get("t") or item.get("time") or item.get("timestamp") or "").strip(),
+            t=self._timestamp(item),
             spk=self._speaker(
                 str(item.get("spk") or item.get("role") or item.get("speaker") or "")
             ),
             text=text,
         )
+
+    @classmethod
+    def _timestamp(cls, item: dict[str, Any]) -> str:
+        for key in ("t", "time", "timestamp"):
+            value = item.get(key)
+            if value is not None and str(value).strip():
+                return str(value).strip()
+
+        words = item.get("words")
+        if isinstance(words, list):
+            for word in words:
+                if not isinstance(word, dict):
+                    continue
+                start = word.get("start")
+                if isinstance(start, int | float) and start >= 0:
+                    return cls._format_seconds(float(start))
+                if isinstance(start, str) and start.strip():
+                    try:
+                        seconds = float(start)
+                    except ValueError:
+                        continue
+                    if seconds >= 0:
+                        return cls._format_seconds(seconds)
+        return ""
+
+    @staticmethod
+    def _format_seconds(seconds: float) -> str:
+        return f"{seconds:.3f}".rstrip("0").rstrip(".")
 
     @staticmethod
     def _speaker(value: str) -> Speaker:
