@@ -171,11 +171,13 @@ class Auth0ManagementClient:
             json={"roles": [role_id]},
         )
 
-    async def remove_role(self, auth0_sub: str, role_id: str) -> None:
+    async def remove_roles(self, auth0_sub: str, role_ids: list[str]) -> None:
+        if not role_ids:
+            return
         await self._request(
             "DELETE",
             f"/api/v2/users/{auth0_sub}/roles",
-            json={"roles": [role_id]},
+            json={"roles": role_ids},
         )
 
     async def send_password_setup_email(self, auth0_sub: str) -> None:

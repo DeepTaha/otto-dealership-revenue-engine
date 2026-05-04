@@ -2,10 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAuth0 } from '@auth0/auth0-react'
 import { useApi } from '../hooks/useApi'
 
-const orgSlug = import.meta.env.VITE_ORG_SLUG ?? 'default'
-
-interface OrgRow {
-  slug: string
+interface CurrentOrg {
   name: string
   role: 'admin' | 'editor' | 'viewer' | null
 }
@@ -41,13 +38,12 @@ export default function Profile() {
     let cancelled = false
     ;(async () => {
       try {
-        const [orgs, members] = await Promise.all([
-          request<OrgRow[]>('/orgs'),
-          request<Member[]>(`/orgs/${orgSlug}/users`),
+        const [org, members] = await Promise.all([
+          request<CurrentOrg>('/orgs/current'),
+          request<Member[]>('/users'),
         ])
         if (cancelled) return
-        const org = orgs.find((o) => o.slug === orgSlug)
-        if (org) setOrgInfo({ name: org.name, role: org.role })
+        setOrgInfo({ name: org.name, role: org.role })
         const self = members.find((m) => m.email === user.email) ?? null
         if (self) {
           setMe(self)
@@ -92,7 +88,7 @@ export default function Profile() {
         avatar_url: newAvatar,
       }
 
-      const updated = await request<Member>(`/orgs/${orgSlug}/users/${me.user_id}`, {
+      const updated = await request<Member>(`/users/${me.user_id}`, {
         method: 'PATCH',
         body: JSON.stringify(patch),
       })

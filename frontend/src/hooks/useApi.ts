@@ -5,12 +5,24 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 const audience = import.meta.env.VITE_AUTH0_AUDIENCE
 const scope = 'openid profile email'
 
+// Shared key used by OrganisationSwitcher to persist the active org
+export const ACTIVE_ORG_KEY = 'otto_active_org'
+
+export function getActiveOrgId(): string | null {
+  try {
+    const raw = localStorage.getItem(ACTIVE_ORG_KEY)
+    return raw ? (JSON.parse(raw) as { id: string }).id : null
+  } catch {
+    return null
+  }
+}
+
 export function useApi() {
   const { getAccessTokenSilently, loginWithRedirect } = useAuth0()
 
   const request = useCallback(
     async <T>(path: string, init?: RequestInit): Promise<T> => {
-      let token: string
+let token: string
       try {
         token = await getAccessTokenSilently({
           authorizationParams: {
@@ -30,11 +42,16 @@ export function useApi() {
         }
         throw error
       }
+      const orgId = getActiveOrgId()
       const res = await fetch(`${BASE_URL}${path}`, {
+        credentials: 'include',
         ...init,
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
+          // Forward active org so the backend cookie fallback (X-Org-Id) works
+          // even when the httpOnly cookie isn't readable by JS.
+          ...(orgId ? { 'X-Org-Id': orgId } : {}),
           ...init?.headers,
         },
       })

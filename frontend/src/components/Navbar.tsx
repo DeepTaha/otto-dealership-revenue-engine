@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth0 } from '@auth0/auth0-react'
 import { usePermissions } from '../hooks/usePermissions'
+import OrganisationSwitcher from './OrganisationSwitcher'
 
 interface NavItem {
   to: string
@@ -12,7 +13,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { to: '/analytics', label: 'Analytics', permission: 'analytics:view' },
   { to: '/queue', label: 'Queue' },
-  { to: '/user', label: 'User' },
+  { to: '/user', label: 'User', permission: 'manage:users' },
 ]
 
 export default function Navbar() {
@@ -70,7 +71,10 @@ export default function Navbar() {
           </nav>
         </div>
 
-        <div ref={popRef} className="relative">
+        <div className="flex items-center gap-3">
+          <OrganisationSwitcher />
+
+          <div ref={popRef} className="relative">
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
@@ -122,6 +126,7 @@ export default function Navbar() {
               </button>
             </div>
           )}
+          </div>
         </div>
       </div>
     </header>

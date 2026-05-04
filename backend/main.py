@@ -9,6 +9,7 @@ from src.core.logging import configure_logging, get_logger
 from src.core.settings import get_settings
 from src.messaging import router as messaging_router
 from src.reporting import router as reporting_router
+from src.routers.auth import router as auth_router
 from src.routers.internal import router as internal_router
 from src.routers.organisations import router as organisations_router
 from src.routers.queue import router as queue_router
@@ -59,9 +60,15 @@ app.include_router(reporting_router, prefix="/reporting", tags=["Reporting"])
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "x-internal-secret"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-Requested-With",
+        "x-internal-secret",
+        "X-Org-Id",
+    ],
     expose_headers=["X-Request-Id"],
 )
 
@@ -95,6 +102,7 @@ async def auth0_error_handler(request: Request, exc: Auth0Error) -> JSONResponse
     )
 
 
+app.include_router(auth_router)
 app.include_router(organisations_router, tags=["Organisations"])
 app.include_router(users_router, tags=["Users"])
 app.include_router(queue_router, tags=["Queue"])

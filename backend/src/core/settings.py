@@ -38,6 +38,21 @@ class Settings(BaseSettings):
         min_length=1,
         description="Auth0 role ID for viewer (rol_xxx)",
     )
+    AUTH0_ROLE_SUPER_ADMIN: str = Field(
+        default="",
+        description=("Auth0 role ID for super admin (rol_xxx). Assign in Auth0 dashboard only."),
+    )
+
+    AUTH0_ROLES_CLAIM: str = Field(
+        default="http://localhost:5173/roles",
+        description="Custom claim namespace injected by the Post Login Action",
+    )
+    AUTH0_SUPER_ADMIN_ROLE_NAME: str = Field(
+        default="super_admin",
+        description=(
+            "Role name that grants super admin access, as it appears inside the roles claim"
+        ),
+    )
 
     INTERNAL_SYNC_SECRET: str = Field(
         ...,

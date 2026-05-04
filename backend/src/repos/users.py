@@ -4,7 +4,7 @@ from typing import cast
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models import Organisation, OrgMember, User
+from src.models import OrgMember, User
 from src.schemas.users import UserRole
 
 
@@ -75,17 +75,18 @@ class OrgMemberRepo:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
-    async def get_member_by_org_slug(
+    async def get_member_by_org_id(
         self,
         *,
-        org_slug: str,
+        org_id: uuid.UUID,
         user_id: uuid.UUID,
     ) -> OrgMember | None:
         return cast(
             OrgMember | None,
             await self.db.scalar(
-                select(OrgMember)
-                .join(Organisation, Organisation.id == OrgMember.org_id)
-                .where(Organisation.slug == org_slug, OrgMember.user_id == user_id)
+                select(OrgMember).where(
+                    OrgMember.org_id == org_id,
+                    OrgMember.user_id == user_id,
+                )
             ),
         )

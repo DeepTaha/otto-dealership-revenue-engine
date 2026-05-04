@@ -1,5 +1,6 @@
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
@@ -9,8 +10,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db import get_db
-from src.deps.auth import require_org_role
-from src.models import OrgMember, User
+from src.deps.auth import get_current_org, require_org_role
+from src.models import Organisation, OrgMember, User
 from src.repos.users import UserRepo
 from src.services.auth0_management import (
     Auth0ConflictError,
@@ -156,14 +157,72 @@ async def _rollback_auth0_user(
         return False
 
 
+@dataclass
+class _PatchState:
+    """Originals + side-effect flags so Auth0 can be reverted if a later step
+    fails, keeping Auth0 and DB in lockstep."""
+
+    auth0_sub: str
+    orig_email: str
+    orig_name: str | None
+    orig_role: str
+    new_role: str | None = None
+    email_pushed: bool = False
+    name_pushed: bool = False
+    role_sync_attempted: bool = False
+
+
+async def _set_auth0_app_role(auth0: Auth0ManagementClient, auth0_sub: str, role: str) -> None:
+    """Set the user's app role on Auth0 to exactly `role`.
+
+    Removes any of admin/editor/viewer first (idempotent — self-heals legacy
+    drift where Auth0 holds a stale role from before role-sync existed), then
+    assigns `role`. Other (non-app) Auth0 roles are not touched."""
+    await auth0.remove_roles(auth0_sub, list(AUTH0_ROLE_IDS.values()))
+    await auth0.assign_role(auth0_sub, AUTH0_ROLE_IDS[role])
+
+
+async def _undo_patch_auth0_changes(
+    auth0: Auth0ManagementClient, state: _PatchState, *, reason: str
+) -> None:
+    """Best-effort reversal of Auth0 mutations performed during a failed PATCH.
+    Logs CRITICAL on each compensation failure so on-call can reconcile."""
+
+    def _critical(step: str, exc: Exception, **extra: object) -> None:
+        logger.critical(
+            "AUTH0_DRIFT auth0_sub=%s reason=%s step=%s error=%r extra=%r "
+            "— manual cleanup required",
+            state.auth0_sub,
+            reason,
+            step,
+            exc,
+            extra,
+        )
+
+    if state.role_sync_attempted:
+        try:
+            await _set_auth0_app_role(auth0, state.auth0_sub, state.orig_role)
+        except Auth0Error as exc:
+            _critical("restore-role", exc, role=state.orig_role)
+    if state.email_pushed or state.name_pushed:
+        try:
+            await auth0.update_user(
+                state.auth0_sub,
+                email=state.orig_email if state.email_pushed else None,
+                name=state.orig_name if state.name_pushed else None,
+            )
+        except Auth0Error as exc:
+            _critical("restore-profile", exc)
+
+
 @router.post(
-    "/orgs/{org_slug}/users",
+    "/users",
     status_code=status.HTTP_201_CREATED,
     response_model=InviteResponse,
 )
 async def create_user(
-    org_slug: str,
     body: CreateUserRequest,
+    current_org: Organisation = Depends(get_current_org),
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
@@ -216,7 +275,7 @@ async def create_user(
         db.add(
             OrgMember(
                 user_id=user.id,
-                org_id=member.org_id,
+                org_id=current_org.id,
                 role=body.role,
                 invited_by=member.user_id,
             )
@@ -255,8 +314,9 @@ async def create_user(
     )
 
 
-@router.get("/orgs/{org_slug}/users", response_model=list[MemberResponse])
+@router.get("/users", response_model=list[MemberResponse])
 async def list_org_members(
+    current_org: Organisation = Depends(get_current_org),
     member: OrgMember = Depends(require_org_role("admin", "editor", "viewer")),
     db: AsyncSession = Depends(get_db),
 ) -> list[MemberResponse]:
@@ -264,24 +324,25 @@ async def list_org_members(
         await db.execute(
             select(User, OrgMember)
             .join(OrgMember, OrgMember.user_id == User.id)
-            .where(OrgMember.org_id == member.org_id)
+            .where(OrgMember.org_id == current_org.id)
             .order_by(User.created_at)
         )
     ).all()
     return [_to_member_response(user, om) for user, om in rows]
 
 
-@router.put("/orgs/{org_slug}/users/{user_id}", response_model=MemberResponse)
+@router.put("/users/{user_id}", response_model=MemberResponse)
 async def update_user_profile(
     user_id: uuid.UUID,
     body: UpdateUserProfileRequest,
+    current_org: Organisation = Depends(get_current_org),
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ) -> MemberResponse:
     target_member = await db.scalar(
         select(OrgMember).where(
-            OrgMember.org_id == member.org_id,
+            OrgMember.org_id == current_org.id,
             OrgMember.user_id == user_id,
         )
     )
@@ -316,17 +377,18 @@ async def update_user_profile(
     return _to_member_response(updated_user, target_member)
 
 
-@router.patch("/orgs/{org_slug}/users/{user_id}", response_model=MemberResponse)
+@router.patch("/users/{user_id}", response_model=MemberResponse)
 async def update_user(
     user_id: uuid.UUID,
     body: UpdateUserRequest,
+    current_org: Organisation = Depends(get_current_org),
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ) -> MemberResponse:
     target_member = await db.scalar(
         select(OrgMember).where(
-            OrgMember.org_id == member.org_id,
+            OrgMember.org_id == current_org.id,
             OrgMember.user_id == user_id,
         )
     )
@@ -343,12 +405,26 @@ async def update_user(
             detail="User not found",
         )
 
-    # Track what needs updating
+    # Capture originals so Auth0 can be reverted if a later step fails.
+    state = _PatchState(
+        auth0_sub=user.auth0_sub,
+        orig_email=user.email,
+        orig_name=user.display_name,
+        orig_role=target_member.role,
+    )
+
     needs_db_update = False
+    auth0_email: str | None = None
+    auth0_name: str | None = None
     needs_auth0_update = False
 
-    # Update role if provided (local DB only)
+    # Stage role change (mirrored to Auth0 below)
     if body.role is not None and target_member.role != body.role:
+        if member.user_id == user_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="You cannot change your own role",
+            )
         if (
             target_member.role == "admin"
             and body.role != "admin"
@@ -359,12 +435,10 @@ async def update_user(
                 detail="Cannot demote the last admin of this organisation",
             )
         target_member.role = body.role
+        state.new_role = body.role
         needs_db_update = True
 
     # Update user profile fields (both Auth0 and local DB)
-    auth0_email = None
-    auth0_name = None
-
     if body.display_name is not None and user.display_name != body.display_name:
         user.display_name = body.display_name
         auth0_name = body.display_name
@@ -413,16 +487,17 @@ async def update_user(
     return _to_member_response(user, target_member)
 
 
-@router.delete("/orgs/{org_slug}/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_user(
     user_id: uuid.UUID,
+    current_org: Organisation = Depends(get_current_org),
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ) -> Response:
     target_member = await db.scalar(
         select(OrgMember).where(
-            OrgMember.org_id == member.org_id,
+            OrgMember.org_id == current_org.id,
             OrgMember.user_id == user_id,
         )
     )
@@ -432,7 +507,7 @@ async def delete_user(
             detail="Member not found in this organisation",
         )
 
-    if target_member.role == "admin" and await _count_admins(db, member.org_id) <= 1:
+    if target_member.role == "admin" and await _count_admins(db, current_org.id) <= 1:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Cannot remove the last admin of this organisation",

@@ -49,6 +49,11 @@ class TokenPayload:
         return self.scope.split() if self.scope else []
 
     @property
+    def roles(self) -> list[str]:
+        """Auth0 roles list injected by the Post Login Action custom claim."""
+        return self.raw.get(settings.AUTH0_ROLES_CLAIM, []) or []
+
+    @property
     def is_m2m(self) -> bool:
         """True for Auth0 client_credentials (machine-to-machine) tokens.
 

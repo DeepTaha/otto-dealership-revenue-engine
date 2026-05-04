@@ -13,10 +13,12 @@ from src.db import get_db
 from src.deps.auth import (
     Principal,
     ServiceIdentity,
+    get_current_org,
     get_current_user,
     get_principal,
     require_org_role,
     require_permission,
+    require_super_admin,
 )
 from src.models import Organisation, OrgMember, User
 
@@ -28,6 +30,13 @@ SlugStr = Annotated[
     str,
     StringConstraints(pattern=SLUG_PATTERN, min_length=1, max_length=100),
 ]
+
+
+class OrganisationListItem(BaseModel):
+    id: uuid.UUID
+    name: str
+
+    model_config = {"from_attributes": True}
 
 
 class OrganisationCreate(BaseModel):
@@ -64,6 +73,16 @@ def _to_response(org: Organisation, role: str | None = None) -> OrganisationResp
         updated_at=org.updated_at,
         role=role,
     )
+
+
+@router.get("/organisations", response_model=list[OrganisationListItem])
+async def list_all_organisations(
+    _: User = Depends(require_super_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Super admin: list every organisation regardless of membership or active status."""
+    orgs = (await db.scalars(select(Organisation).order_by(Organisation.name))).all()
+    return orgs
 
 
 @router.post("/orgs", status_code=status.HTTP_201_CREATED, response_model=OrganisationResponse)
@@ -131,36 +150,26 @@ async def list_organisations(
     return [_to_response(org, role=role) for org, role in rows]
 
 
-@router.get("/orgs/{org_slug}", response_model=OrganisationResponse)
+@router.get("/orgs/current", response_model=OrganisationResponse)
 async def get_organisation(
+    current_org: Organisation = Depends(get_current_org),
     member: OrgMember = Depends(require_org_role("admin", "editor", "viewer")),
-    db: AsyncSession = Depends(get_db),
-) -> OrganisationResponse:
-    org = await db.get(Organisation, member.org_id)
-    if org is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Organisation not found",
-        )
-    return _to_response(org, role=member.role)
+):
+    # current_org already loaded by get_current_org — no extra DB fetch needed.
+    return _to_response(current_org, role=member.role)
 
 
-@router.patch("/orgs/{org_slug}", response_model=OrganisationResponse)
+@router.patch("/orgs/current", response_model=OrganisationResponse)
 async def update_organisation(
     body: OrganisationUpdate,
+    current_org: Organisation = Depends(get_current_org),
     member: OrgMember = Depends(require_org_role("admin")),
     db: AsyncSession = Depends(get_db),
-) -> OrganisationResponse:
-    org = await db.get(Organisation, member.org_id)
-    if org is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Organisation not found",
-        )
+):
     if body.name is not None:
-        org.name = body.name
+        current_org.name = body.name
     if body.is_active is not None:
-        org.is_active = body.is_active
+        current_org.is_active = body.is_active
     await db.commit()
-    await db.refresh(org)
-    return _to_response(org, role=member.role)
+    await db.refresh(current_org)
+    return _to_response(current_org, role=member.role)

@@ -14,7 +14,9 @@ repos:
     rev: v1.42.0
     hooks:
       - id: ggshield
-        args: ["secret", "scan", "pre-commit"]
+        args: ["secret", "scan", "pre-commit", "--verbose"]
+        language: system
+        entry: /usr/local/bin/ggshield
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.4.4
@@ -31,7 +33,7 @@ repos:
     hooks:
       - id: backend-typecheck
         name: mypy backend
-        entry: bash -c 'cd backend && uv run mypy --config-file pyproject.toml src'
+        entry: bash -c 'cd backend && mypy --config-file pyproject.toml src'
         language: system
         files: ^backend/.*\.py$
         pass_filenames: false

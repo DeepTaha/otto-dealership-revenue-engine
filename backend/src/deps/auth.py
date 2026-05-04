@@ -1,8 +1,9 @@
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import cast
 
-from fastapi import Depends, HTTPException, Path, status
+from fastapi import Cookie, Depends, Header, HTTPException, Path, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -59,6 +60,14 @@ async def get_principal(
         user = await _maybe_autocreate_user(payload, db)
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User is disabled")
+
+    # Keep is_super_admin in sync with Auth0 role on every authenticated request.
+    token_is_super = get_settings().AUTH0_SUPER_ADMIN_ROLE_NAME in payload.roles
+    if user.is_super_admin != token_is_super:
+        user.is_super_admin = token_is_super
+        await db.commit()
+        await db.refresh(user)
+
     return user
 
 
@@ -129,6 +138,93 @@ def require_permission(permission: str) -> Callable[..., Awaitable[TokenPayload]
         return payload
 
     return guard
+
+
+async def get_org_id(
+    org_id: str | None = Cookie(default=None),
+    x_org_id: str | None = Header(default=None, alias="X-Org-Id"),
+) -> uuid.UUID:
+    """Resolve the active organisation id from cookie (preferred) or X-Org-Id header."""
+    raw = org_id or x_org_id
+    if not raw:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Organisation not selected",
+        )
+    try:
+        return uuid.UUID(raw)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Organisation not selected",
+        ) from exc
+
+
+async def get_current_org(
+    resolved_org_id: uuid.UUID = Depends(get_org_id),
+    db: AsyncSession = Depends(get_db),
+) -> Organisation:
+    """Return the active Organisation, resolved from cookie or X-Org-Id header.
+
+    Raises 400 if no org identifier is present.
+    Raises 403 if the org does not exist or is disabled.
+    """
+    org = await db.get(Organisation, resolved_org_id)
+    if org is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Organisation not found",
+        )
+    if not org.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Organisation is disabled",
+        )
+    return org
+
+
+async def get_org_member(
+    user: User = Depends(get_current_user),
+    org: Organisation = Depends(get_current_org),
+    db: AsyncSession = Depends(get_db),
+) -> OrgMember:
+    """Return the current user's membership row in the active organisation.
+
+    Super admins receive a virtual member with role=AUTH0_SUPER_ADMIN_ROLE_NAME
+    so they bypass the membership check while keeping the same return type.
+    Org existence and active status are already guaranteed by get_current_org.
+    Raises 403 if a non-super-admin user is not a member.
+    """
+    if user.is_super_admin:
+        # Transient — never persisted. Carries org_id so handlers can scope queries.
+        return OrgMember(
+            user_id=user.id,
+            org_id=org.id,
+            role=get_settings().AUTH0_SUPER_ADMIN_ROLE_NAME,
+        )
+
+    member = await db.scalar(
+        select(OrgMember).where(
+            OrgMember.user_id == user.id,
+            OrgMember.org_id == org.id,
+        )
+    )
+    if member is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not a member of this organisation",
+        )
+    return member
+
+
+async def require_super_admin(user: User = Depends(get_current_user)) -> User:
+    """Dependency that restricts a route to super admins only."""
+    if not user.is_super_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Super admin access required",
+        )
+    return user
 
 
 def require_org_role(*allowed_roles: str) -> Callable[..., Awaitable[OrgMember]]:
