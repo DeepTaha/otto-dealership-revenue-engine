@@ -22,6 +22,7 @@ export default function Auth0ProviderWithNavigate({ children }: { children: Reac
         audience,
         scope: 'openid profile email',
       }}
+      cacheLocation="localstorage"
       onRedirectCallback={onRedirectCallback}
     >
       {children}
