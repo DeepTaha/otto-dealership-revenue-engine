@@ -1,0 +1,34 @@
+[
+  {
+    "appointment_id": "demo-upcoming-001",
+    "status": "confirmed",
+    "starts_at": "2026-05-06T08:30:00+02:00",
+    "ends_at": "2026-05-06T09:30:00+02:00",
+    "department": "service",
+    "advisor_name": "Anna Lewandowska",
+    "location": "Warsaw Service Reception",
+    "customer_id": "demo-customer-001",
+    "customer_full_name": "Anna Kowalska",
+    "vehicle_vin": "WVWZZZ1KZ6W000001",
+    "registration_plate": "WA12345",
+    "vehicle_make": "Volkswagen",
+    "vehicle_model": "Golf",
+    "reason": "Routine service inspection"
+  },
+  {
+    "appointment_id": "demo-upcoming-002",
+    "status": "confirmed",
+    "starts_at": "2026-05-12T13:00:00+02:00",
+    "ends_at": "2026-05-12T14:30:00+02:00",
+    "department": "bodywork",
+    "advisor_name": "Piotr Malinowski",
+    "location": "Warsaw Body & Paint Desk",
+    "customer_id": "demo-customer-003",
+    "customer_full_name": "Marek Zielinski",
+    "vehicle_vin": "WAUZZZF43NA000003",
+    "registration_plate": "GD54321",
+    "vehicle_make": "Audi",
+    "vehicle_model": "A4",
+    "reason": "Bodywork estimate"
+  }
+]

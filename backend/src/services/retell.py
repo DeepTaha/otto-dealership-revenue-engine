@@ -22,6 +22,9 @@ from src.repos.customers import CustomerRepo
 from src.repos.dashboard_queue import DashboardQueueRepo
 from src.repos.organisations import OrganisationPhoneNumberRepo
 from src.schemas.retell import (
+    AppointmentUpdateDetails,
+    AppointmentUpdateRequest,
+    AppointmentUpdateResponse,
     BookedServiceAppointment,
     BookServiceAppointmentRequest,
     BookServiceAppointmentResponse,
@@ -98,8 +101,27 @@ class DemoBookedAppointmentRecord:
     notes: str | None
 
 
+@dataclass(frozen=True)
+class DemoUpcomingAppointmentRecord:
+    appointment_id: str
+    status: str
+    starts_at: str
+    ends_at: str
+    department: str
+    advisor_name: str
+    location: str
+    customer_id: str
+    customer_full_name: str
+    vehicle_vin: str
+    registration_plate: str
+    vehicle_make: str
+    vehicle_model: str
+    reason: str | None
+
+
 DEMO_VEHICLE_DATA_PATH = Path(__file__).with_name("retell_demo_vehicles.json")
 DEMO_SLOT_DATA_PATH = Path(__file__).with_name("retell_demo_slots.json")
+DEMO_APPOINTMENT_DATA_PATH = Path(__file__).with_name("retell_demo_appointments.json")
 
 
 def _load_demo_vehicle_records(
@@ -157,6 +179,38 @@ def _load_demo_service_slot_records(
     return tuple(records)
 
 
+def _load_demo_upcoming_appointment_records(
+    path: Path = DEMO_APPOINTMENT_DATA_PATH,
+) -> tuple[DemoUpcomingAppointmentRecord, ...]:
+    raw_records: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw_records, list):
+        raise ValueError("Retell demo appointment data must be a JSON array")
+
+    records: list[DemoUpcomingAppointmentRecord] = []
+    for raw_record in raw_records:
+        if not isinstance(raw_record, Mapping):
+            raise ValueError("Each Retell demo appointment record must be a JSON object")
+        records.append(
+            DemoUpcomingAppointmentRecord(
+                appointment_id=_required_str(raw_record, "appointment_id"),
+                status=_required_str(raw_record, "status"),
+                starts_at=_required_str(raw_record, "starts_at"),
+                ends_at=_required_str(raw_record, "ends_at"),
+                department=_required_str(raw_record, "department"),
+                advisor_name=_required_str(raw_record, "advisor_name"),
+                location=_required_str(raw_record, "location"),
+                customer_id=_required_str(raw_record, "customer_id"),
+                customer_full_name=_required_str(raw_record, "customer_full_name"),
+                vehicle_vin=_required_str(raw_record, "vehicle_vin"),
+                registration_plate=_required_str(raw_record, "registration_plate"),
+                vehicle_make=_required_str(raw_record, "vehicle_make"),
+                vehicle_model=_required_str(raw_record, "vehicle_model"),
+                reason=_optional_str(raw_record, "reason"),
+            )
+        )
+    return tuple(records)
+
+
 def _required_str(record: Mapping[object, object], key: str) -> str:
     value = record.get(key)
     if not isinstance(value, str) or not value:
@@ -189,6 +243,7 @@ def _required_int(record: Mapping[object, object], key: str) -> int:
 
 DEMO_VEHICLE_RECORDS = _load_demo_vehicle_records()
 DEMO_SERVICE_SLOT_RECORDS = _load_demo_service_slot_records()
+DEMO_UPCOMING_APPOINTMENT_RECORDS = _load_demo_upcoming_appointment_records()
 DEMO_BOOKED_APPOINTMENTS: dict[str, DemoBookedAppointmentRecord] = {}
 DEMO_BOOKED_SLOT_IDS: set[str] = set()
 DEMO_APPOINTMENT_LOCK = Lock()
@@ -402,6 +457,42 @@ class RetellService:
                 f"Appointment {appointment.appointment_id} booked for " f"{appointment.starts_at}."
             ),
             appointment=_booked_appointment_response(appointment),
+        )
+
+    def appointment_update(
+        self,
+        payload: AppointmentUpdateRequest,
+    ) -> AppointmentUpdateResponse:
+        vehicle = self._demo_vehicle_by_vin(payload.vehicle_vin)
+        if vehicle is None or vehicle.customer_id != payload.customer_id:
+            return AppointmentUpdateResponse(
+                found=False,
+                needs_callback=True,
+                message=(
+                    "Vehicle or customer details did not match. Collect SMS consent and "
+                    "tell the caller a service advisor will call back."
+                ),
+            )
+
+        appointment = self._next_demo_appointment(
+            vehicle_vin=payload.vehicle_vin,
+            customer_id=payload.customer_id,
+        )
+        if appointment is None:
+            return AppointmentUpdateResponse(
+                found=False,
+                needs_callback=True,
+                message=(
+                    "No upcoming appointment was found for this verified vehicle. Collect "
+                    "SMS consent and tell the caller a service advisor will call back."
+                ),
+            )
+
+        return AppointmentUpdateResponse(
+            found=True,
+            needs_callback=False,
+            message=f"Upcoming appointment found for {appointment.starts_at}.",
+            appointment=appointment,
         )
 
     async def build_inbound_response(
@@ -673,6 +764,75 @@ class RetellService:
             if record.slot_id == slot_id:
                 return record
         return None
+
+    @staticmethod
+    def _demo_vehicle_by_vin(vehicle_vin: str) -> DemoVehicleRecord | None:
+        vin = _normalize_vehicle_identifier(vehicle_vin)
+        for record in DEMO_VEHICLE_RECORDS:
+            if vin == _normalize_vehicle_identifier(record.vin):
+                return record
+        return None
+
+    @staticmethod
+    def _next_demo_appointment(
+        *,
+        vehicle_vin: str,
+        customer_id: str,
+    ) -> AppointmentUpdateDetails | None:
+        vin = _normalize_vehicle_identifier(vehicle_vin)
+        matches: list[AppointmentUpdateDetails] = []
+        for record in DEMO_UPCOMING_APPOINTMENT_RECORDS:
+            if vin != _normalize_vehicle_identifier(record.vehicle_vin):
+                continue
+            if customer_id != record.customer_id:
+                continue
+            matches.append(
+                AppointmentUpdateDetails(
+                    appointment_id=record.appointment_id,
+                    status=record.status,
+                    starts_at=record.starts_at,
+                    ends_at=record.ends_at,
+                    department=record.department,
+                    advisor_name=record.advisor_name,
+                    location=record.location,
+                    customer_id=record.customer_id,
+                    customer_full_name=record.customer_full_name,
+                    vehicle_vin=record.vehicle_vin,
+                    registration_plate=record.registration_plate,
+                    vehicle_make=record.vehicle_make,
+                    vehicle_model=record.vehicle_model,
+                    reason=record.reason,
+                )
+            )
+
+        with DEMO_APPOINTMENT_LOCK:
+            for booking in DEMO_BOOKED_APPOINTMENTS.values():
+                if vin != _normalize_vehicle_identifier(booking.vehicle_vin):
+                    continue
+                if customer_id != booking.customer_id:
+                    continue
+                matches.append(
+                    AppointmentUpdateDetails(
+                        appointment_id=booking.appointment_id,
+                        status=booking.status,
+                        starts_at=booking.starts_at,
+                        ends_at=booking.ends_at,
+                        department=booking.department,
+                        advisor_name=booking.advisor_name,
+                        location=booking.location,
+                        customer_id=booking.customer_id,
+                        customer_full_name=None,
+                        vehicle_vin=booking.vehicle_vin,
+                        registration_plate=None,
+                        vehicle_make=None,
+                        vehicle_model=None,
+                        reason=booking.notes,
+                    )
+                )
+
+        if not matches:
+            return None
+        return sorted(matches, key=lambda item: item.starts_at)[0]
 
     @staticmethod
     def _customer_name(customer: Customer | None) -> str | None:

@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.settings import Settings, get_settings
 from src.db import get_db
 from src.schemas.retell import (
+    AppointmentUpdateRequest,
+    AppointmentUpdateResponse,
     BookServiceAppointmentRequest,
     BookServiceAppointmentResponse,
     RetellCallEventWebhook,
@@ -116,3 +118,12 @@ async def retell_book_service_appointment(
 ) -> BookServiceAppointmentResponse:
     payload = await _validated_body(request, service, BookServiceAppointmentRequest)
     return service.book_service_appointment(payload)
+
+
+@router.post("/functions/appointment-update")
+async def retell_appointment_update(
+    request: Request,
+    service: RetellService = Depends(get_retell_service),
+) -> AppointmentUpdateResponse:
+    payload = await _validated_body(request, service, AppointmentUpdateRequest)
+    return service.appointment_update(payload)
