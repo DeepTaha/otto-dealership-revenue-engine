@@ -140,6 +140,16 @@ async def retell_events(
 ) -> Response:
     payload = await _validated_body(request, service, RetellCallEventWebhook)
     assert isinstance(payload, RetellCallEventWebhook)
+    logger.info(
+        "Retell call event received event=%s call_id=%s call_status=%s direction=%s "
+        "from_number=%s to_number=%s",
+        payload.event,
+        payload.call.call_id,
+        payload.call.call_status,
+        payload.call.direction,
+        payload.call.from_number,
+        payload.call.to_number,
+    )
     try:
         await service.process_call_event(payload)
     except RetellOrganisationNotFoundError as exc:
