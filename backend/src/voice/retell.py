@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.logging import get_logger
 from src.core.settings import Settings, get_settings
 from src.db import get_db
 from src.schemas.retell import (
@@ -27,6 +28,7 @@ from src.services.retell import (
 
 router = APIRouter(prefix="/retell")
 RetellPayload = TypeVar("RetellPayload", bound=BaseModel)
+logger = get_logger(__name__)
 
 
 async def get_retell_service(
@@ -42,21 +44,56 @@ async def _validated_body(
     schema: type[RetellPayload],
 ) -> RetellPayload:
     body = await request.body()
+    logger.info(
+        "Retell request received method=%s path=%s payload_size=%d",
+        request.method,
+        request.url.path,
+        len(body),
+    )
     try:
         service.verify_signature(
             body=body,
             signature_header=request.headers.get("X-Retell-Signature"),
         )
     except RetellSignatureError as exc:
+        logger.warning(
+            "Retell signature verification failed path=%s reason=%s",
+            request.url.path,
+            exc,
+        )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
     try:
         return schema.model_validate_json(body)
     except ValidationError as exc:
+        logger.warning(
+            "Retell payload validation failed path=%s errors=%s",
+            request.url.path,
+            exc.errors(include_context=False),
+        )
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=exc.errors(include_context=False),
         ) from exc
+
+
+def _log_retell_org_not_found(
+    *,
+    request: Request,
+    exc: RetellOrganisationNotFoundError,
+    from_number: str | None,
+    to_number: str | None,
+    call_id: str | None,
+) -> None:
+    logger.warning(
+        "Retell organisation lookup failed path=%s call_id=%s from_number=%s to_number=%s "
+        "reason=%s",
+        request.url.path,
+        call_id,
+        from_number,
+        to_number,
+        exc,
+    )
 
 
 @router.post("/inbound")
@@ -76,7 +113,24 @@ async def retell_inbound(
             agent_version=payload.call_inbound.agent_version,
         )
     except RetellOrganisationNotFoundError as exc:
+        _log_retell_org_not_found(
+            request=request,
+            exc=exc,
+            from_number=payload.call_inbound.from_number,
+            to_number=payload.call_inbound.to_number,
+            call_id=payload.call_inbound.call_id,
+        )
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except Exception:
+        logger.exception(
+            "Unexpected Retell inbound processing error path=%s call_id=%s from_number=%s "
+            "to_number=%s",
+            request.url.path,
+            payload.call_inbound.call_id,
+            payload.call_inbound.from_number,
+            payload.call_inbound.to_number,
+        )
+        raise
 
 
 @router.post("/events", status_code=status.HTTP_204_NO_CONTENT)
@@ -89,7 +143,34 @@ async def retell_events(
     try:
         await service.process_call_event(payload)
     except RetellOrganisationNotFoundError as exc:
+        _log_retell_org_not_found(
+            request=request,
+            exc=exc,
+            from_number=payload.call.from_number,
+            to_number=payload.call.to_number,
+            call_id=payload.call.call_id,
+        )
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except Exception:
+        logger.exception(
+            "Unexpected Retell event processing error path=%s event=%s call_id=%s "
+            "call_status=%s from_number=%s to_number=%s",
+            request.url.path,
+            payload.event,
+            payload.call.call_id,
+            payload.call.call_status,
+            payload.call.from_number,
+            payload.call.to_number,
+        )
+        raise
+    logger.info(
+        "Retell event processed call_id=%s event=%s call_status=%s from_number=%s to_number=%s",
+        payload.call.call_id,
+        payload.event,
+        payload.call.call_status,
+        payload.call.from_number,
+        payload.call.to_number,
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

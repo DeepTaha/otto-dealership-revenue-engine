@@ -15,6 +15,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.logging import get_logger
 from src.core.settings import Settings
 from src.models import Call, Customer, DashboardQueue, OrganisationPhoneNumber, Vehicle
 from src.repos.calls import CallRepo
@@ -41,6 +42,8 @@ from src.schemas.retell import (
     VerifyVehicleIdentityResponse,
 )
 from src.services.queue_postprocessor import QueueExtraction, TranscriptQueuePostprocessor
+
+logger = get_logger(__name__)
 
 
 class RetellSignatureError(Exception):
@@ -343,6 +346,11 @@ class RetellService:
     ) -> VerifyVehicleIdentityResponse:
         record = self._demo_vehicle_match(payload)
         if record is None:
+            logger.info(
+                "Retell demo vehicle verification failed registration_present=%s vin_suffix=%s",
+                bool(payload.registration_plate),
+                _identifier_suffix(payload.vin),
+            )
             return VerifyVehicleIdentityResponse(
                 verified=False,
                 confidence=0.0,
@@ -352,6 +360,11 @@ class RetellService:
                 ),
             )
 
+        logger.info(
+            "Retell demo vehicle verified customer_id=%s vin_suffix=%s",
+            record.customer_id,
+            _identifier_suffix(record.vin),
+        )
         return VerifyVehicleIdentityResponse(
             verified=True,
             confidence=1.0,
@@ -383,6 +396,13 @@ class RetellService:
     ) -> SearchServiceSlotsResponse:
         matches = self._demo_service_slot_matches(payload)
         if not matches:
+            logger.info(
+                "Retell demo slot search returned no matches start_date=%s end_date=%s "
+                "department=%s",
+                payload.start_date,
+                payload.end_date,
+                payload.department,
+            )
             return SearchServiceSlotsResponse(
                 available=False,
                 message=(
@@ -392,6 +412,15 @@ class RetellService:
                 slots=[],
             )
 
+        logger.info(
+            "Retell demo slot search matched count=%d start_date=%s end_date=%s department=%s "
+            "slot_ids=%s",
+            len(matches),
+            payload.start_date,
+            payload.end_date,
+            payload.department,
+            ",".join(record.slot_id for record in matches),
+        )
         return SearchServiceSlotsResponse(
             available=True,
             message=(
@@ -416,11 +445,25 @@ class RetellService:
     ) -> BookServiceAppointmentResponse:
         slot = self._demo_service_slot_by_id(payload.slot_id)
         if slot is None:
+            logger.info(
+                "Retell demo booking failed reason=unknown_slot slot_id=%s customer_id=%s "
+                "vin_suffix=%s",
+                payload.slot_id,
+                payload.customer_id,
+                _identifier_suffix(payload.vehicle_vin),
+            )
             return BookServiceAppointmentResponse(
                 booked=False,
                 message="Selected slot was not found. Ask the caller to choose another slot.",
             )
         if not slot.available:
+            logger.info(
+                "Retell demo booking failed reason=unavailable_slot slot_id=%s customer_id=%s "
+                "vin_suffix=%s",
+                payload.slot_id,
+                payload.customer_id,
+                _identifier_suffix(payload.vehicle_vin),
+            )
             return BookServiceAppointmentResponse(
                 booked=False,
                 message="Selected slot is no longer available. Search for another slot.",
@@ -428,6 +471,13 @@ class RetellService:
 
         with DEMO_APPOINTMENT_LOCK:
             if slot.slot_id in DEMO_BOOKED_SLOT_IDS:
+                logger.info(
+                    "Retell demo booking failed reason=slot_already_booked slot_id=%s "
+                    "customer_id=%s vin_suffix=%s",
+                    payload.slot_id,
+                    payload.customer_id,
+                    _identifier_suffix(payload.vehicle_vin),
+                )
                 return BookServiceAppointmentResponse(
                     booked=False,
                     message="Selected slot has already been booked. Search for another slot.",
@@ -451,6 +501,14 @@ class RetellService:
             DEMO_BOOKED_APPOINTMENTS[appointment_id] = appointment
             DEMO_BOOKED_SLOT_IDS.add(slot.slot_id)
 
+        logger.info(
+            "Retell demo appointment booked appointment_id=%s slot_id=%s customer_id=%s "
+            "vin_suffix=%s",
+            appointment.appointment_id,
+            appointment.slot_id,
+            appointment.customer_id,
+            _identifier_suffix(appointment.vehicle_vin),
+        )
         return BookServiceAppointmentResponse(
             booked=True,
             message=(
@@ -465,6 +523,12 @@ class RetellService:
     ) -> AppointmentUpdateResponse:
         vehicle = self._demo_vehicle_by_vin(payload.vehicle_vin)
         if vehicle is None or vehicle.customer_id != payload.customer_id:
+            logger.info(
+                "Retell demo appointment lookup failed reason=vehicle_customer_mismatch "
+                "customer_id=%s vin_suffix=%s",
+                payload.customer_id,
+                _identifier_suffix(payload.vehicle_vin),
+            )
             return AppointmentUpdateResponse(
                 found=False,
                 needs_callback=True,
@@ -479,6 +543,12 @@ class RetellService:
             customer_id=payload.customer_id,
         )
         if appointment is None:
+            logger.info(
+                "Retell demo appointment lookup found no upcoming appointment customer_id=%s "
+                "vin_suffix=%s",
+                payload.customer_id,
+                _identifier_suffix(payload.vehicle_vin),
+            )
             return AppointmentUpdateResponse(
                 found=False,
                 needs_callback=True,
@@ -488,6 +558,13 @@ class RetellService:
                 ),
             )
 
+        logger.info(
+            "Retell demo appointment lookup matched appointment_id=%s customer_id=%s "
+            "vin_suffix=%s",
+            appointment.appointment_id,
+            appointment.customer_id,
+            _identifier_suffix(appointment.vehicle_vin),
+        )
         return AppointmentUpdateResponse(
             found=True,
             needs_callback=False,
@@ -535,6 +612,14 @@ class RetellService:
         )
         await self.calls.commit()
 
+        logger.info(
+            "Retell inbound call registered call_id=%s from_number=%s to_number=%s "
+            "profile_match_status=%s",
+            retell_call_id,
+            normalize_phone_e164(from_number),
+            normalize_phone_e164(to_number),
+            metadata["profile_match_status"],
+        )
         return RetellInboundResponse(
             call_inbound=RetellInboundCallResponse(
                 dynamic_variables=dynamic_variables,
@@ -548,6 +633,14 @@ class RetellService:
         from_number = normalize_phone_e164(call.from_number)
         org_phone = await self.org_numbers.get_active_by_phone(to_number)
         if org_phone is None:
+            logger.warning(
+                "Retell event organisation lookup failed call_id=%s event=%s to_number=%s "
+                "from_number=%s",
+                call.call_id,
+                payload.event,
+                to_number,
+                from_number,
+            )
             raise RetellOrganisationNotFoundError("No organisation mapped to Retell to_number")
 
         customer = await self.customers.get_by_org_and_phone(
@@ -583,6 +676,15 @@ class RetellService:
                 dynamic_variables_snapshot=dynamic_variables,
                 call_metadata=call_metadata,
             )
+            logger.info(
+                "Retell event created call record call_id=%s event=%s call_status=%s "
+                "from_number=%s to_number=%s",
+                call.call_id,
+                payload.event,
+                call.call_status,
+                from_number,
+                to_number,
+            )
         else:
             stored_call.customer_id = customer.id if customer else stored_call.customer_id
             stored_call.call_status = call.call_status or stored_call.call_status
@@ -611,6 +713,15 @@ class RetellService:
                 dynamic_variables or stored_call.dynamic_variables_snapshot
             )
             stored_call.call_metadata = call_metadata or stored_call.call_metadata
+            logger.info(
+                "Retell event updated call record call_id=%s event=%s call_status=%s "
+                "from_number=%s to_number=%s",
+                call.call_id,
+                payload.event,
+                call.call_status,
+                from_number,
+                to_number,
+            )
         extraction = self.queue_postprocessor.extract(
             transcript_text=stored_call.transcript_text,
             transcript_json=stored_call.transcript_json,
@@ -629,12 +740,23 @@ class RetellService:
             extraction=extraction,
         )
         await self.calls.commit()
+        logger.info(
+            "Retell event committed call_id=%s event=%s queue_needed=%s",
+            call.call_id,
+            payload.event,
+            extraction.needs_human,
+        )
 
     async def _match_customer(self, *, from_number: str, to_number: str) -> CustomerMatch:
         to_number_e164 = normalize_phone_e164(to_number)
         from_number_e164 = normalize_phone_e164(from_number)
         org_phone = await self.org_numbers.get_active_by_phone(to_number_e164)
         if org_phone is None:
+            logger.warning(
+                "Retell inbound organisation lookup failed from_number=%s to_number=%s",
+                from_number_e164,
+                to_number_e164,
+            )
             raise RetellOrganisationNotFoundError("No organisation mapped to Retell to_number")
         customer = await self.customers.get_by_org_and_phone(
             org_id=org_phone.org_id,
@@ -653,6 +775,10 @@ class RetellService:
     ) -> DashboardQueue | None:
         queue_item = await self.dashboard_queue.get_by_source(source_type="call", source_id=call.id)
         if not extraction.needs_human:
+            logger.info(
+                "Retell dashboard queue skipped call_id=%s reason=no_human_needed",
+                call.retell_call_id,
+            )
             return queue_item
         queue_metadata = self._merge_metadata(
             {"event_type": event_type},
@@ -671,6 +797,14 @@ class RetellService:
                 sentiment=extraction.sentiment,
                 queue_metadata=queue_metadata,
             )
+            logger.info(
+                "Retell dashboard queue created call_id=%s queue_item_id=%s priority=%s "
+                "department=%s",
+                call.retell_call_id,
+                queue_item.id,
+                queue_item.priority,
+                queue_item.department,
+            )
         else:
             queue_item.customer_id = customer.id if customer else queue_item.customer_id
             queue_item.priority = (
@@ -684,6 +818,14 @@ class RetellService:
             queue_item.queue_metadata = self._merge_metadata(
                 queue_item.queue_metadata,
                 queue_metadata,
+            )
+            logger.info(
+                "Retell dashboard queue updated call_id=%s queue_item_id=%s priority=%s "
+                "department=%s",
+                call.retell_call_id,
+                queue_item.id,
+                queue_item.priority,
+                queue_item.department,
             )
 
         call.dashboard_queue_id = queue_item.id
@@ -956,6 +1098,11 @@ def _normalize_vehicle_identifier(value: str | None) -> str:
     if not value:
         return ""
     return re.sub(r"[^A-Z0-9]", "", value.upper())
+
+
+def _identifier_suffix(value: str | None, *, length: int = 6) -> str:
+    identifier = _normalize_vehicle_identifier(value)
+    return identifier[-length:] if identifier else ""
 
 
 def _normalize_department(value: str) -> str:
