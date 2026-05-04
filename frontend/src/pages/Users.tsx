@@ -13,8 +13,6 @@ interface InviteForm {
 
 const ROLES: Role[] = ['admin', 'editor', 'viewer']
 
-const orgSlug = import.meta.env.VITE_ORG_SLUG ?? 'default'
-
 export default function Users() {
   const { request } = useApi()
   const { permissions, isLoading: permsLoading } = usePermissions()
@@ -40,7 +38,7 @@ export default function Users() {
     setStatus('loading')
     setErrorMsg('')
     try {
-      await request(`/orgs/${orgSlug}/users`, {
+      await request(`/users`, {
         method: 'POST',
         body: JSON.stringify(form),
       })

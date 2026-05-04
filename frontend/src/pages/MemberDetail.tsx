@@ -19,13 +19,11 @@ interface Member {
   last_synced_at: string | null
 }
 
-interface OrgRow {
-  slug: string
+interface CurrentOrg {
   name: string
   role: Role | null
 }
 
-const orgSlug = import.meta.env.VITE_ORG_SLUG ?? 'default'
 const ROLES: Role[] = ['admin', 'editor', 'viewer']
 
 interface Form {
@@ -81,14 +79,13 @@ export default function MemberDetail() {
     let cancelled = false
     ;(async () => {
       try {
-        const [orgs, members] = await Promise.all([
-          request<OrgRow[]>('/orgs'),
-          request<Member[]>(`/orgs/${orgSlug}/users`),
+        const [org, members] = await Promise.all([
+          request<CurrentOrg>('/orgs/current'),
+          request<Member[]>('/users'),
         ])
-        const orgMatch = orgs.find((o) => o.slug === orgSlug)
         const m = members.find((x) => x.user_id === userId) ?? null
         if (cancelled) return
-        setOrgName(orgMatch?.name ?? orgSlug)
+        setOrgName(org.name)
         if (!m) {
           setNotFound(true)
         } else {
@@ -158,7 +155,7 @@ export default function MemberDetail() {
     setSaved(false)
     try {
       const patch = { ...diffForm(original, form), role: form.role }
-      const updated = await request<Member>(`/orgs/${orgSlug}/users/${userId}`, {
+      const updated = await request<Member>(`/users/${userId}`, {
         method: 'PATCH',
         body: JSON.stringify(patch),
       })
@@ -176,7 +173,7 @@ export default function MemberDetail() {
   }
 
   async function handleDelete() {
-    await request<void>(`/orgs/${orgSlug}/users/${userId}`, { method: 'DELETE' })
+    await request<void>(`/users/${userId}`, { method: 'DELETE' })
     navigate('/user', { replace: true })
   }
 

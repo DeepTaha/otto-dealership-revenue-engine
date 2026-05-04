@@ -6,6 +6,9 @@ import { usePermissions } from '../hooks/usePermissions'
 import ConfirmModal from '../components/ConfirmModal'
 
 type Role = 'admin' | 'editor' | 'viewer'
+type EffectiveRole = Role | 'super_admin'
+
+const ADMIN_ROLES: ReadonlySet<EffectiveRole> = new Set(['admin', 'super_admin'])
 
 interface Organisation {
   id: string
@@ -13,7 +16,7 @@ interface Organisation {
   slug: string
   is_active: boolean
   created_at: string
-  role: Role | null
+  role: EffectiveRole | null
 }
 
 interface Member {
@@ -34,7 +37,6 @@ interface StatCard {
   pending?: boolean
 }
 
-const orgSlug = import.meta.env.VITE_ORG_SLUG ?? 'default'
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 export default function Dashboard() {
@@ -44,7 +46,7 @@ export default function Dashboard() {
   const canInvite = permissions.includes('users:invite')
   const canManage = permissions.includes('manage:users')
   const [org, setOrg] = useState<Organisation | null>(null)
-  const [role, setRole] = useState<Role | null>(null)
+  const [role, setRole] = useState<EffectiveRole | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -55,10 +57,9 @@ export default function Dashboard() {
     let cancelled = false
     ;(async () => {
       try {
-        const orgs = await request<Organisation[]>('/orgs')
-        const myOrg = orgs.find((o) => o.slug === orgSlug) ?? null
-        const myRole = myOrg?.role ?? null
-        if (!myOrg || myRole !== 'admin') {
+        const myOrg = await request<Organisation>('/orgs/current')
+        const myRole = myOrg.role ?? null
+        if (!myRole || !ADMIN_ROLES.has(myRole)) {
           if (!cancelled) {
             setOrg(myOrg)
             setRole(myRole)
@@ -66,10 +67,10 @@ export default function Dashboard() {
           }
           return
         }
-        const memberList = await request<Member[]>(`/orgs/${orgSlug}/users`)
+        const memberList = await request<Member[]>('/users')
         if (!cancelled) {
           setOrg(myOrg)
-          setRole('admin')
+          setRole(myRole)
           setMembers(memberList)
           setLoading(false)
         }
@@ -102,7 +103,7 @@ export default function Dashboard() {
 
   if (loading) return <CenteredMessage text="Loading dashboard…" />
   if (error) return <CenteredMessage text={error} tone="error" />
-  if (role !== 'admin') return <ForbiddenCard onSignOut={() => logout({ logoutParams: { returnTo: window.location.origin } })} />
+  if (!role || !ADMIN_ROLES.has(role)) return <ForbiddenCard onSignOut={() => logout({ logoutParams: { returnTo: window.location.origin } })} />
 
   const realCards: StatCard[] = [
     { label: 'Total Members', value: members.length },
@@ -185,7 +186,7 @@ export default function Dashboard() {
         onClose={() => setDeleteMember(null)}
         onConfirm={async () => {
           if (!deleteMember) return
-          await request<void>(`/orgs/${orgSlug}/users/${deleteMember.user_id}`, { method: 'DELETE' })
+          await request<void>(`/users/${deleteMember.user_id}`, { method: 'DELETE' })
           setMembers((prev) => prev.filter((m) => m.user_id !== deleteMember.user_id))
           setDeleteMember(null)
         }}

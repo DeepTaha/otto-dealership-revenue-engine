@@ -219,7 +219,7 @@ export default function OrgGate({ children }: OrgGateProps) {
     return () => {
       cancelled = true
     }
-  }, [request]) // `request` is stable (useCallback) — this runs once after login
+  }, [request, phase]) // `request` is stable (useCallback) — this runs once after login
 
   const handleSelect = async (org: OrgItem) => {
     setSwitching(true)
