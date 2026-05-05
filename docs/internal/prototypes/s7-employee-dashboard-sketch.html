@@ -322,6 +322,69 @@
 
   .resolved-banner{background:var(--emerald-soft);color:#065f46;padding:6px 14px;font-size:12px;border-radius:8px;margin-bottom:12px;display:flex;gap:8px;align-items:center}
   .ignored-banner{background:var(--soft);color:var(--body);padding:6px 14px;font-size:12px;border-radius:8px;margin-bottom:12px;display:flex;gap:8px;align-items:center}
+
+  /* Vehicle registration intake: intentionally quiet, task-focused, and low chroma. */
+  .btn.intake-primary{background:#111827;border-color:#111827;color:#fff;font-weight:650}
+  .btn.intake-primary:hover{background:#020617;border-color:#020617}
+  .btn.intake-secondary{background:#fff;color:#334155;border-color:#cbd5e1;font-weight:600}
+  .btn.intake-secondary:hover{background:#f8fafc;border-color:#94a3b8}
+
+  .queue-hdr-tools{display:flex;align-items:center;gap:8px}
+  .queue-hdr .intake-link{border:0;background:transparent;color:#334155;font-size:11px;font-weight:800;text-transform:none;letter-spacing:0;padding:3px 0}
+  .queue-hdr .intake-link:hover{text-decoration:underline}
+  .vehicle-state{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+  .vehicle-chip{border:1px solid #dbe3ef;background:#fff;color:#334155;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:750;white-space:nowrap}
+  .vehicle-chip.missing{background:#fbfcfe;color:#475569;border-style:dashed}
+  .mini-link{border:0;background:transparent;color:#334155;font-size:11px;font-weight:750;padding:1px 0}
+  .mini-link:hover{text-decoration:underline}
+  .card.needs-vehicle{border-left-color:#94a3b8}
+  .card.needs-vehicle.selected{background:#f8fafc;border-left-color:#334155}
+  .card.needs-vehicle.urgent::before{background:#94a3b8}
+
+  .intake-task{border:1px solid #dbe3ef;background:#fbfcfe;border-radius:10px;padding:13px 14px;margin-top:14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center}
+  .intake-task h3{font-size:13px;margin:0 0 4px;color:#111827}
+  .intake-task p{font-size:12px;color:#64748b;line-height:1.45;margin:0}
+  .intake-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+  .intake-fact{border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:9px 10px;min-width:0}
+  .intake-fact .lbl{font-size:9.5px;text-transform:uppercase;letter-spacing:.5px;color:#94a3b8;font-weight:800;margin-bottom:2px}
+  .intake-fact .val{font-size:12px;color:#1e293b;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .intake-empty{border:1px solid #dbe3ef;background:#fbfcfe;border-radius:10px;padding:16px}
+  .intake-empty h3{font-size:14px;margin-bottom:5px}
+  .intake-empty p{font-size:12.5px;color:#64748b;line-height:1.48;margin-bottom:12px}
+  .intake-empty .intake-facts{margin-top:12px}
+
+  .intake-overlay{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:220;display:flex;justify-content:flex-end;align-items:stretch}
+  .intake-drawer{width:min(620px,100%);background:#fff;box-shadow:-24px 0 48px rgba(15,23,42,.18);display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+  .intake-drawer-head{padding:18px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+  .intake-drawer-title{font-size:18px;font-weight:800;color:#0f172a;margin-bottom:4px;letter-spacing:-.2px}
+  .intake-drawer-copy{font-size:12.5px;color:#64748b;line-height:1.45;max-width:480px}
+  .intake-close{width:32px;height:32px;border-radius:8px;border:1px solid var(--border);background:#fff;color:#475569;font-weight:800}
+  .intake-close:hover{background:#f8fafc}
+  .intake-drawer-body{padding:18px 20px;overflow:auto;display:grid;gap:14px}
+  .intake-section{border:1px solid var(--border);border-radius:10px;padding:14px;background:#fff}
+  .intake-section-title{font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;font-weight:850;margin-bottom:11px}
+  .intake-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .intake-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .field-label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:18px}
+  .field-label span:first-child{font-size:11px;color:#475569;font-weight:750}
+  .req-star{color:#dc2626;font-weight:900;margin-left:2px}
+  .field-info{font-size:10.5px;color:#64748b;font-weight:650;white-space:nowrap}
+  .field-help{font-size:10.8px;color:#64748b;line-height:1.35;margin-top:-1px}
+  .intake-field input,.intake-field select,.intake-field textarea{border:1px solid var(--border);border-radius:8px;background:#f8fafc;color:#0f172a;padding:9px 10px;min-height:38px;width:100%;font-size:12.5px}
+  .intake-field input:focus,.intake-field select:focus,.intake-field textarea:focus{outline:none;background:#fff;border-color:#94a3b8;box-shadow:0 0 0 3px #f1f5f9}
+  .intake-field textarea{min-height:76px;resize:vertical;line-height:1.45}
+  .intake-field.full{grid-column:1/-1}
+  .intake-help{font-size:11.5px;color:#64748b;line-height:1.45;margin-top:8px}
+  .intake-error{min-height:18px;color:#991b1b;font-weight:700;font-size:12px}
+  .intake-drawer-foot{padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;background:#fff}
+  .intake-confirm{background:#f8fafc;border:1px solid #dbe3ef;border-radius:8px;padding:9px 11px;color:#475569;font-size:11.5px;line-height:1.35;max-width:320px}
+
+  @media (max-width: 900px){
+    .intake-task{grid-template-columns:1fr}
+    .intake-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .intake-form-grid{grid-template-columns:1fr}
+  }
 </style>
 </head>
 <body>
@@ -779,7 +842,7 @@ const data = [
 let state = {
   channel:'all', dept:'all', urgent:false, mine:false,
   status:'open', sort:'newest', search:'',
-  selectedId:null, tab:'conversation',
+  selectedId:3, tab:'vehicle',
   expandedHist:null, // format: "id:index"
   statusMap:{} // id -> 'resolved' | 'ignored'
 };
@@ -989,6 +1052,30 @@ function assigneeAvatar(a){
   return `<span class="${cls}" title="${STAFF[a].name} · ${STAFF[a].dept}">${a}</span>`;
 }
 function itemStatus(id){ return state.statusMap[id] || 'open'; }
+function needsVehicle(d){ return !d.vehicle || !d.vehicle.plate || d.vehicle.plate === '—'; }
+function vehicleIntakeItems(){ return data.filter(d => needsVehicle(d) && itemStatus(d.id)==='open'); }
+function escapeAttr(value){ return String(value ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function cleanInput(value){ return String(value ?? '').replace(/[<>]/g,'').trim(); }
+function inferredPlate(d){ return d.vehicle?.capturedPlate || (d.id === 7 ? 'Trade-in pending' : ''); }
+function intakeContext(d){
+  if(d.id === 3) return {
+    plate:'Not yet captured',
+    intent:'A6 Avant purchase / lease quote',
+    action:'Create prospect vehicle interest record'
+  };
+  if(d.id === 7) return {
+    plate:'Trade-in Tiguan',
+    intent:'Q3 test drive with trade-in appraisal',
+    action:'Register trade-in vehicle when advisor confirms plate'
+  };
+  return {plate: inferredPlate(d) || 'Not captured', intent: d.reason, action:'Register vehicle'};
+}
+function warrantyLabel(value){
+  if(value === 'active') return 'Factory warranty active';
+  if(value === 'ext') return 'Extended warranty';
+  if(value === 'expired') return 'Factory warranty expired';
+  return 'No warranty on file';
+}
 
 // ==================== FILTER / SORT ====================
 function applyFilters(){
@@ -1041,10 +1128,14 @@ function renderQueue(){
   updateClearAllState();
 
   const statusLabel = state.status === 'any' ? 'total' : state.status;
+  const intake = vehicleIntakeItems();
   root.innerHTML = `
     <div class="queue-hdr">
       <span>${items.length} ${statusLabel} · sorted ${state.sort}</span>
-      <span>${data.filter(d=>d.assignee===ME && itemStatus(d.id)==='open').length} mine</span>
+      <span class="queue-hdr-tools">
+        <span>${data.filter(d=>d.assignee===ME && itemStatus(d.id)==='open').length} mine</span>
+        <button class="intake-link" data-act="open-first-intake">Register vehicle${intake.length ? ` (${intake.length})` : ''}</button>
+      </span>
     </div>
     ${items.length === 0 ? `
       <div class="empty-state">
@@ -1057,14 +1148,39 @@ function renderQueue(){
   root.querySelectorAll('.card').forEach(el => {
     el.addEventListener('click', () => { state.selectedId = parseInt(el.dataset.id,10); state.tab='conversation'; render(); });
   });
+  root.querySelectorAll('[data-act="open-first-intake"]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = data.find(d => d.id === state.selectedId && needsVehicle(d)) || intake[0];
+      if(target){
+        state.selectedId = target.id;
+        state.tab = 'vehicle';
+        render();
+        showVehicleIntake(target);
+      }
+    });
+  });
+  root.querySelectorAll('[data-act="card-intake"]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = data.find(d => d.id === parseInt(btn.dataset.id,10));
+      if(target){
+        state.selectedId = target.id;
+        state.tab = 'vehicle';
+        render();
+        showVehicleIntake(target);
+      }
+    });
+  });
 }
 
 function renderCard(d){
   const sel = state.selectedId === d.id ? 'selected' : '';
   const urg = d.urgent ? 'urgent' : '';
   const status = itemStatus(d.id);
+  const missingVehicle = needsVehicle(d);
+  const ctx = intakeContext(d);
   return `
-    <div class="card ${urg} ${sel} ${status}" data-id="${d.id}">
+    <div class="card ${urg} ${sel} ${status} ${missingVehicle?'needs-vehicle':''}" data-id="${d.id}">
       <div class="c-r1">
         <span class="chan-line ${d.channel}">${chanIcon(d.channel,'sm')} ${chanLabel(d.channel)}</span>
         <span class="reason">${d.reason}</span>
@@ -1077,12 +1193,17 @@ function renderCard(d){
           <div class="phone">${d.phone}</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-          ${d.vehicle.plate === '—' ? '<span class="sig good">Prospect · no vehicle</span>' : `<span class="plate">${d.vehicle.plate}</span>`}
+          ${missingVehicle ? `
+            <span class="vehicle-state">
+              <span class="vehicle-chip missing">Vehicle intake</span>
+              <button class="mini-link" data-act="card-intake" data-id="${d.id}">Register</button>
+            </span>
+          ` : `<span class="plate">${d.vehicle.plate}</span>`}
           ${assigneeAvatar(d.assignee)}
         </div>
       </div>
       <div class="c-r3">
-        ${d.vehicle.plate !== '—' ? `<span>${d.vehicle.make} ${d.vehicle.model}</span><span class="dot"></span>` : ''}
+        ${!missingVehicle ? `<span>${d.vehicle.make} ${d.vehicle.model}</span><span class="dot"></span>` : `<span>${ctx.action}</span><span class="dot"></span>`}
         <span class="dep">${d.dept}</span>
       </div>
       <div class="c-sum">
@@ -1098,8 +1219,9 @@ function renderCard(d){
 
 function renderSignal(s){
   const risk = ['competitor-mention','review-risk','escalated','frustrated','comeback','quality-risk'];
-  const warn = ['repeat-contact','backorder','time-sensitive','loaner-needed','roadside'];
-  const cls = risk.includes(s) ? 'risk' : warn.includes(s) ? 'warn' : '';
+  const warn = ['repeat-contact','backorder','time-sensitive','loaner-needed','roadside','vehicle-intake'];
+  const good = ['vehicle-registered'];
+  const cls = risk.includes(s) ? 'risk' : warn.includes(s) ? 'warn' : good.includes(s) ? 'good' : '';
   return `<span class="sig ${cls}">${s.replace(/-/g,' ')}</span>`;
 }
 
@@ -1163,6 +1285,7 @@ function renderDetail(){
       ${status==='ignored' ? `<div class="ignored-banner">⊘ Ignored · hidden from the open queue.</div>` : ''}
 
       ${renderHeader(d)}
+      ${needsVehicle(d) ? renderVehicleIntakeTask(d) : ''}
       ${renderAISummary(d)}
       ${renderTabs(d)}
       ${renderTabContent(d)}
@@ -1220,11 +1343,34 @@ function renderDetail(){
     ta.value = suggestReply(d);
     ta.focus();
   });
+  root.querySelectorAll('[data-act="vehicle-intake"]').forEach(btn => {
+    btn.addEventListener('click', () => showVehicleIntake(d));
+  });
+}
+
+function renderVehicleIntakeTask(d){
+  const ctx = intakeContext(d);
+  return `
+    <div class="intake-task">
+      <div>
+        <h3>Vehicle intake is the next step</h3>
+        <p>Confirm the vehicle and customer relationship once, then continue with booking or sales handoff.</p>
+        <div class="intake-facts">
+          <div class="intake-fact"><div class="lbl">Captured vehicle</div><div class="val">${ctx.plate}</div></div>
+          <div class="intake-fact"><div class="lbl">Customer</div><div class="val">${d.customer}</div></div>
+          <div class="intake-fact"><div class="lbl">Department</div><div class="val">${d.dept}</div></div>
+          <div class="intake-fact"><div class="lbl">Action</div><div class="val">${ctx.action}</div></div>
+        </div>
+      </div>
+      <button class="btn intake-primary" data-act="vehicle-intake">Open intake</button>
+    </div>
+  `;
 }
 
 function renderHeader(d){
   const status = itemStatus(d.id);
   const canReplyInline = d.channel==='sms'||d.channel==='email';
+  const missingVehicle = needsVehicle(d);
   return `
     <div class="d-header">
       <div class="d-top">
@@ -1238,7 +1384,7 @@ function renderHeader(d){
           <div class="d-sub">
             <span class="chan-line ${d.channel}">${chanIcon(d.channel,'sm')} ${chanLabel(d.channel)} · <span style="color:var(--body);font-weight:500">${d.reason}</span></span>
             <span>📞 ${d.phone}</span>
-            ${d.vehicle.plate !== '—' ? `<span class="plate">${d.vehicle.plate}</span> <span>${d.vehicle.make} ${d.vehicle.model} · ${d.vehicle.year}</span>` : '<span class="sig good">New prospect</span>'}
+            ${!missingVehicle ? `<span class="plate">${d.vehicle.plate}</span> <span>${d.vehicle.make} ${d.vehicle.model} · ${d.vehicle.year}</span>` : '<span class="vehicle-chip missing">Vehicle intake needed</span>'}
             <span>Dept: <strong>${d.dept}</strong></span>
             <span>Assignee: ${d.assignee ? STAFF[d.assignee].name : '—'}</span>
             <span>${d.dateLabel}</span>
@@ -1247,8 +1393,9 @@ function renderHeader(d){
         <button class="d-close" title="Close (Esc)">✕ Close</button>
       </div>
       <div class="actions">
-        ${d.channel==='call' ? '<button class="btn primary" data-act="callback">📞 Call back (VoIP)</button>' : ''}
-        ${canReplyInline ? `<button class="btn primary" onclick="document.getElementById('replyBox')?.focus()">${d.channel==='sms'?'💬 Reply SMS':'✉️ Reply email'}</button>` : ''}
+        ${d.channel==='call' ? `<button class="btn ${missingVehicle?'intake-secondary':'primary'}" data-act="callback">📞 Call back (VoIP)</button>` : ''}
+        ${missingVehicle ? '<button class="btn intake-primary" data-act="vehicle-intake">Register vehicle</button>' : ''}
+        ${canReplyInline ? `<button class="btn ${missingVehicle?'intake-secondary':'primary'}" onclick="document.getElementById('replyBox')?.focus()">${d.channel==='sms'?'💬 Reply SMS':'✉️ Reply email'}</button>` : ''}
         ${status === 'open' ? '<button class="btn success" data-act="resolve">✓ Resolve</button><button class="btn muted" data-act="ignore">⊘ Ignore</button>' : '<button class="btn" data-act="reopen">↻ Reopen</button>'}
         <div class="dropdown">
           <button class="btn muted" data-act="reassign">↻ Reassign ▾</button>
@@ -1475,11 +1622,21 @@ function renderHistExpandHead(h, det, metaStr){
 }
 
 function renderVehicle(d){
-  if(d.vehicle.plate === '—'){
+  if(needsVehicle(d)){
+    const ctx = intakeContext(d);
     return `
       <div class="panel">
-        <h3>No vehicle yet — prospect</h3>
-        <p style="color:var(--body);font-size:12.5px">This customer has not purchased from us. Once a vehicle is delivered, maintenance history will populate here automatically.</p>
+        <div class="intake-empty">
+          <h3>Vehicle record not linked</h3>
+          <p>The queue item has enough context to start intake, but no DMS vehicle record is attached yet. Keep this as one clear task before booking or handoff.</p>
+          <button class="btn intake-primary" data-act="vehicle-intake">Register vehicle</button>
+          <div class="intake-facts">
+            <div class="intake-fact"><div class="lbl">Customer</div><div class="val">${d.customer}</div></div>
+            <div class="intake-fact"><div class="lbl">Phone</div><div class="val">${d.phone}</div></div>
+            <div class="intake-fact"><div class="lbl">Captured vehicle</div><div class="val">${ctx.plate}</div></div>
+            <div class="intake-fact"><div class="lbl">Intent</div><div class="val">${ctx.intent}</div></div>
+          </div>
+        </div>
       </div>
     `;
   }
@@ -1545,6 +1702,156 @@ function showCallModal(d){
       </div>
     </div>
   `;
+}
+
+function showVehicleIntake(d){
+  const ctx = intakeContext(d);
+  const root = $('modalRoot');
+  const isProspect = d.vehicle?.make === 'Prospect';
+  root.innerHTML = `
+    <div class="intake-overlay">
+      <aside class="intake-drawer" role="dialog" aria-modal="true" aria-labelledby="vehicleIntakeTitle">
+        <div class="intake-drawer-head">
+          <div>
+            <div class="intake-drawer-title" id="vehicleIntakeTitle">Register vehicle</div>
+            <div class="intake-drawer-copy">A compact intake step for queue items where the customer or vehicle is not yet registered. Required fields stay visible; optional enrichment can wait.</div>
+          </div>
+          <button class="intake-close" data-act="close-intake" aria-label="Close vehicle intake">×</button>
+        </div>
+        <form id="vehicleIntakeForm" class="intake-drawer-body">
+          <div class="intake-section">
+            <div class="intake-section-title">Customer link</div>
+            <div class="intake-form-grid">
+              <label class="intake-field">
+                <span class="field-label"><span>Customer name <b class="req-star">*</b></span><span class="field-info">Creates owner link</span></span>
+                <input name="customer" value="${escapeAttr(d.customer)}" required>
+                <span class="field-help">Use the name captured in the call, then correct spelling during callback if needed.</span>
+              </label>
+              <label class="intake-field">
+                <span class="field-label"><span>Phone <b class="req-star">*</b></span><span class="field-info">Follow-up route</span></span>
+                <input name="phone" value="${escapeAttr(d.phone === '—' ? '' : d.phone)}" required>
+                <span class="field-help">Required so the advisor can confirm ownership or missing vehicle details.</span>
+              </label>
+              <label class="intake-field">
+                <span class="field-label"><span>Email</span><span class="field-info">Skip if unknown</span></span>
+                <input name="email" type="email" placeholder="Optional">
+                <span class="field-help">Add only if the customer already provided it.</span>
+              </label>
+              <label class="intake-field">
+                <span class="field-label"><span>Relationship</span><span class="field-info">Default is fine</span></span>
+                <select name="relationship"><option>Owner</option><option>Primary driver</option><option>Buyer / prospect</option><option>Fleet contact</option></select>
+                <span class="field-help">Default to owner unless the call makes another relationship clear.</span>
+              </label>
+            </div>
+          </div>
+          <div class="intake-section">
+            <div class="intake-section-title">Vehicle record</div>
+            <div class="intake-form-grid">
+              <label class="intake-field">
+                <span class="field-label"><span>Registration plate <b class="req-star">*</b></span><span class="field-info">Minimum vehicle key</span></span>
+                <input name="plate" value="${escapeAttr(ctx.plate === 'Not yet captured' || ctx.plate === 'Trade-in Tiguan' ? '' : ctx.plate)}" placeholder="WA 12345">
+                <span class="field-help">Use plate first; VIN can be added later if the plate is enough for DMS lookup.</span>
+              </label>
+              <label class="intake-field">
+                <span class="field-label"><span>VIN</span><span class="field-info">Skip if plate is clear</span></span>
+                <input name="vin" placeholder="Optional if plate is confirmed">
+                <span class="field-help">Only enter when the customer gave it or the plate is uncertain.</span>
+              </label>
+              <label class="intake-field">
+                <span class="field-label"><span>Make</span><span class="field-info">Helpful, not blocking</span></span>
+                <input name="make" value="${isProspect ? '' : escapeAttr(d.vehicle.make)}" placeholder="Audi">
+                <span class="field-help">Helpful for advisor context, not blocking if unknown.</span>
+              </label>
+              <label class="intake-field">
+                <span class="field-label"><span>Model</span><span class="field-info">Helpful, not blocking</span></span>
+                <input name="model" value="${isProspect ? '' : escapeAttr(d.vehicle.model)}" placeholder="A6 Avant">
+                <span class="field-help">Skip when the customer only gave a plate.</span>
+              </label>
+              <label class="intake-field">
+                <span class="field-label"><span>Year</span><span class="field-info">Can enrich later</span></span>
+                <input name="year" inputmode="numeric" placeholder="2024">
+                <span class="field-help">DMS can enrich this after the record is linked.</span>
+              </label>
+              <label class="intake-field">
+                <span class="field-label"><span>Warranty</span><span class="field-info">Only if known</span></span>
+                <select name="warranty"><option value="none">No warranty on file</option><option value="active">Factory active</option><option value="ext">Extended warranty</option><option value="expired">Expired</option></select>
+                <span class="field-help">Set only if the conversation clearly establishes coverage.</span>
+              </label>
+              <label class="intake-field full">
+                <span class="field-label"><span>Internal note</span><span class="field-info">Use for handoff context</span></span>
+                <textarea name="note">${ctx.intent}. ${ctx.action}.</textarea>
+                <span class="field-help">Use for context that helps the next advisor; skip routine details already in transcript.</span>
+              </label>
+            </div>
+            <div class="intake-help">Fields marked with <span class="req-star">*</span> are the minimum required to create the customer-vehicle link. Everything else can be skipped unless the customer already provided it.</div>
+          </div>
+          <div class="intake-error" role="alert"></div>
+        </form>
+        <div class="intake-drawer-foot">
+          <div class="intake-confirm"><span class="req-star">*</span> Required to create the link. Skip low-confidence details; the linked record can be enriched later.</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn intake-secondary" data-act="close-intake">Cancel</button>
+            <button class="btn intake-primary" data-act="save-intake">Create record</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  `;
+  root.querySelectorAll('[data-act="close-intake"]').forEach(btn => btn.addEventListener('click', () => root.innerHTML = ''));
+  root.querySelector('[data-act="save-intake"]').addEventListener('click', () => saveVehicleIntake(d));
+  setTimeout(() => root.querySelector('[name="plate"]')?.focus(), 20);
+}
+
+function saveVehicleIntake(d){
+  const root = $('modalRoot');
+  const form = root.querySelector('#vehicleIntakeForm');
+  const error = root.querySelector('.intake-error');
+  const fd = new FormData(form);
+  const customer = cleanInput(fd.get('customer'));
+  const phone = cleanInput(fd.get('phone'));
+  const plate = cleanInput(fd.get('plate')).toUpperCase();
+  const make = cleanInput(fd.get('make')) || 'Vehicle';
+  const model = cleanInput(fd.get('model')) || 'Model pending';
+  const year = cleanInput(fd.get('year'));
+  const vin = cleanInput(fd.get('vin')).toUpperCase();
+  const warranty = cleanInput(fd.get('warranty')) || 'none';
+  const note = cleanInput(fd.get('note'));
+  if(!customer || !phone || !plate){
+    error.textContent = 'Customer, phone, and registration plate are required before creating the record.';
+    return;
+  }
+  d.customer = customer;
+  d.phone = phone;
+  d.vehicle = {
+    plate,
+    make,
+    model,
+    year,
+    vin: vin || '—',
+    mileage: '—',
+    ownerSince: today.slice(0,7),
+    warranty
+  };
+  d.signals = ['vehicle-registered'].concat(d.signals.filter(s => s !== 'qualified-lead')).slice(0,4);
+  d.serviceHistory = [{
+    date: today,
+    title: 'Vehicle registered from queue',
+    tag: 'registered',
+    tagType: 'good',
+    meta: `${warrantyLabel(warranty)}${note ? ' · ' + note : ''}`,
+    current: true
+  }].concat((d.serviceHistory || []).filter(s => !String(s.title).includes('No vehicle history')));
+  d.history.unshift({
+    date: today + ' 14:30',
+    channel: d.channel,
+    title: 'Vehicle intake completed',
+    snip: `${plate} linked to ${customer}.`,
+    outcome: 'resolved',
+    current: false
+  });
+  state.tab = 'vehicle';
+  root.innerHTML = '';
+  render();
 }
 
 function suggestReply(d){
