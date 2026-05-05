@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db import get_db
-from src.deps.auth import get_current_user, require_org_role
+from src.deps.auth import get_current_user, get_org_member
 from src.models import Call, Customer, DashboardQueue, OrgMember, User
 from src.repos.dashboard_queue import DashboardQueueRepo
 from src.schemas.queue import (
@@ -21,7 +21,7 @@ from src.schemas.queue import (
     QueueVehicle,
 )
 
-router = APIRouter(prefix="/orgs/{org_slug}/queue")
+router = APIRouter(prefix="/queue")
 
 
 @router.get("", response_model=list[QueueItemResponse], response_model_by_alias=True)
@@ -32,7 +32,7 @@ async def list_queue_items(
     mine: bool = Query(False),
     search: str | None = Query(None),
     sort: Literal["newest", "oldest", "urgency", "sentiment"] = Query("newest"),
-    member: OrgMember = Depends(require_org_role("admin", "editor", "viewer")),
+    member: OrgMember = Depends(get_org_member),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[QueueItemResponse]:
@@ -52,7 +52,7 @@ async def list_queue_items(
 @router.get("/{queue_item_id}", response_model=QueueDetailResponse, response_model_by_alias=True)
 async def get_queue_item(
     queue_item_id: uuid.UUID,
-    member: OrgMember = Depends(require_org_role("admin", "editor", "viewer")),
+    member: OrgMember = Depends(get_org_member),
     db: AsyncSession = Depends(get_db),
 ) -> QueueDetailResponse:
     repo = DashboardQueueRepo(db)
@@ -68,7 +68,7 @@ async def get_queue_item(
 async def update_queue_item(
     queue_item_id: uuid.UUID,
     body: QueuePatchRequest,
-    member: OrgMember = Depends(require_org_role("admin", "editor", "viewer")),
+    member: OrgMember = Depends(get_org_member),
     db: AsyncSession = Depends(get_db),
 ) -> QueueDetailResponse:
     repo = DashboardQueueRepo(db)

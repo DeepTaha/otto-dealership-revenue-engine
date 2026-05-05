@@ -4,8 +4,6 @@ import bodyHtml from './employee-dashboard.body'
 import scriptSource from './employee-dashboard.script'
 import { useApi } from '../hooks/useApi'
 
-const orgSlug = import.meta.env.VITE_ORG_SLUG ?? 'default'
-
 const bodyMarkup = bodyHtml
   .replace(
     '<span class="fb-section-title">Channel</span>',
@@ -157,9 +155,9 @@ export default function EmployeeDashboard() {
     async function loadQueue() {
       try {
         setError(null)
-        const queueItems = await request<QueueItem[]>(`/orgs/${orgSlug}/queue`)
+        const queueItems = await request<QueueItem[]>('/queue')
         const details = await Promise.all(
-          queueItems.map((item) => request<QueueDetail>(`/orgs/${orgSlug}/queue/${item.id}`)),
+          queueItems.map((item) => request<QueueDetail>(`/queue/${item.id}`)),
         )
         if (!cancelled) {
           setItems(details.map(toDashboardItem))

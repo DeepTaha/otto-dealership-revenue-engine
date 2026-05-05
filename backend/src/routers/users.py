@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db import get_db
-from src.deps.auth import get_current_org, require_org_role
+from src.deps.auth import get_current_org, get_org_member
 from src.models import Organisation, OrgMember, User
 from src.repos.users import UserRepo
 from src.services.auth0_management import (
@@ -223,10 +223,15 @@ async def _undo_patch_auth0_changes(
 async def create_user(
     body: CreateUserRequest,
     current_org: Organisation = Depends(get_current_org),
-    member: OrgMember = Depends(require_org_role("admin")),
+    member: OrgMember = Depends(get_org_member),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ) -> InviteResponse:
+    if member.role not in ("admin", "super_admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required",
+        )
     role_id = AUTH0_ROLE_IDS[body.role]
 
     if await UserRepo(db).get_by_email(body.email):
@@ -317,7 +322,7 @@ async def create_user(
 @router.get("/users", response_model=list[MemberResponse])
 async def list_org_members(
     current_org: Organisation = Depends(get_current_org),
-    member: OrgMember = Depends(require_org_role("admin", "editor", "viewer")),
+    member: OrgMember = Depends(get_org_member),
     db: AsyncSession = Depends(get_db),
 ) -> list[MemberResponse]:
     rows = (
@@ -336,10 +341,15 @@ async def update_user_profile(
     user_id: uuid.UUID,
     body: UpdateUserProfileRequest,
     current_org: Organisation = Depends(get_current_org),
-    member: OrgMember = Depends(require_org_role("admin")),
+    member: OrgMember = Depends(get_org_member),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ) -> MemberResponse:
+    if member.role not in ("admin", "super_admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required",
+        )
     target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == current_org.id,
@@ -382,10 +392,15 @@ async def update_user(
     user_id: uuid.UUID,
     body: UpdateUserRequest,
     current_org: Organisation = Depends(get_current_org),
-    member: OrgMember = Depends(require_org_role("admin")),
+    member: OrgMember = Depends(get_org_member),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ) -> MemberResponse:
+    if member.role not in ("admin", "super_admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required",
+        )
     target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == current_org.id,
@@ -491,10 +506,15 @@ async def update_user(
 async def delete_user(
     user_id: uuid.UUID,
     current_org: Organisation = Depends(get_current_org),
-    member: OrgMember = Depends(require_org_role("admin")),
+    member: OrgMember = Depends(get_org_member),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ) -> Response:
+    if member.role not in ("admin", "super_admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required",
+        )
     target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == current_org.id,
