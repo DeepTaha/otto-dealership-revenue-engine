@@ -2,7 +2,10 @@
 
 from sqlalchemy import select
 
+from src.auth.jwt import TokenPayload
 from src.models import OrgMember, Organisation
+
+ROLES_CLAIM = "http://localhost:5173/roles"
 
 
 async def test_create_org_requires_create_orgs_permission(client, db, seed, fake_jwt):
@@ -10,11 +13,29 @@ async def test_create_org_requires_create_orgs_permission(client, db, seed, fake
         db,
         users=[{"auth0_sub": "auth0|jane", "email": "jane@x.io", "display_name": "Jane"}],
     )
-    fake_jwt.login_as("auth0|jane", permissions=[])  # no create:orgs
+    fake_jwt.login_as("auth0|jane", permissions=[])  # no create:orgs, no super_admin
 
     r = await client.post("/orgs", json={"name": "Acme", "slug": "acme"})
     assert r.status_code == 403
     assert "Insufficient permissions" in r.json()["detail"]
+
+
+async def test_super_admin_can_create_without_create_orgs_permission(client, db, seed, fake_jwt):
+    """Super-admins bypass the create:orgs permission requirement."""
+    await seed(
+        db,
+        users=[{"auth0_sub": "auth0|sa", "email": "sa@otto.io", "display_name": "Super"}],
+    )
+    fake_jwt.payload = TokenPayload(
+        sub="auth0|sa",
+        permissions=[],  # no create:orgs
+        exp=9_999_999_999,
+        raw={ROLES_CLAIM: ["super_admin"]},
+    )
+
+    r = await client.post("/orgs", json={"name": "Globex", "slug": "globex"})
+    assert r.status_code == 201, r.text
+    assert r.json()["slug"] == "globex"
 
 
 async def test_create_org_happy_path_makes_creator_admin(client, db, seed, fake_jwt):
