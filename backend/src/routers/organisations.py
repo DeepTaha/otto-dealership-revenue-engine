@@ -15,8 +15,8 @@ from src.deps.auth import (
     ServiceIdentity,
     get_current_org,
     get_current_user,
+    get_org_member,
     get_principal,
-    require_org_role,
     require_permission,
     require_super_admin,
 )
@@ -79,7 +79,7 @@ def _to_response(org: Organisation, role: str | None = None) -> OrganisationResp
 async def list_all_organisations(
     _: User = Depends(require_super_admin),
     db: AsyncSession = Depends(get_db),
-):
+) -> list[OrganisationListItem]:
     """Super admin: list every organisation regardless of membership or active status."""
     orgs = (await db.scalars(select(Organisation).order_by(Organisation.name))).all()
     return orgs
@@ -153,8 +153,8 @@ async def list_organisations(
 @router.get("/orgs/current", response_model=OrganisationResponse)
 async def get_organisation(
     current_org: Organisation = Depends(get_current_org),
-    member: OrgMember = Depends(require_org_role("admin", "editor", "viewer")),
-):
+    member: OrgMember = Depends(get_org_member),
+) -> OrganisationResponse:
     # current_org already loaded by get_current_org — no extra DB fetch needed.
     return _to_response(current_org, role=member.role)
 
@@ -163,9 +163,14 @@ async def get_organisation(
 async def update_organisation(
     body: OrganisationUpdate,
     current_org: Organisation = Depends(get_current_org),
-    member: OrgMember = Depends(require_org_role("admin")),
+    member: OrgMember = Depends(get_org_member),
     db: AsyncSession = Depends(get_db),
-):
+) -> OrganisationResponse:
+    if member.role not in ("admin", "super_admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required",
+        )
     if body.name is not None:
         current_org.name = body.name
     if body.is_active is not None:
