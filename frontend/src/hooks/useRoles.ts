@@ -5,9 +5,17 @@ const ROLES_CLAIM = 'http://localhost:5173/roles'
 
 export function useRoles(): string[] {
   const { user } = useAuth0()
-  return (user?.[ROLES_CLAIM] as string[] | undefined) ?? []
+  // Always return an array (even if user is not authenticated)
+  const roles = (user?.[ROLES_CLAIM] as string[] | undefined) ?? []
+  return roles
 }
 
 export function useIsSuperAdmin(): boolean {
-  return useRoles().includes('super_admin')
+  const roles = useRoles()
+  return roles.includes('super_admin')
+}
+
+export function useCanCreateOrgs(): boolean {
+  const roles = useRoles()
+  return roles.includes('super_admin') || roles.includes('create:orgs')
 }

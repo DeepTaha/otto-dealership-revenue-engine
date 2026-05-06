@@ -10,7 +10,13 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db import get_db
-from src.deps.auth import get_current_org, get_org_member
+from src.deps.auth import (
+    get_current_org,
+    get_org_by_slug,
+    get_org_member,
+    require_org_member_role,
+    require_org_role,
+)
 from src.models import Organisation, OrgMember, User
 from src.repos.users import UserRepo
 from src.services.auth0_management import (
@@ -113,6 +119,13 @@ async def _count_admins(db: AsyncSession, org_id: uuid.UUID) -> int:
 
 
 AUTH0_ROLE_IDS: dict[str, str] = {}
+
+
+# Org-admin role guard — used on every user-management endpoint so the rule
+# "admin manages users only within their own org" lives in the route signature.
+# Membership is bound to the active org by `get_org_member`, so this guard
+# cannot leak across org boundaries.
+require_org_admin = require_org_member_role("admin", "super_admin")
 
 
 def configure_role_map(admin: str, editor: str, viewer: str) -> None:
@@ -223,15 +236,23 @@ async def _undo_patch_auth0_changes(
 async def create_user(
     body: CreateUserRequest,
     current_org: Organisation = Depends(get_current_org),
-    member: OrgMember = Depends(get_org_member),
+    member: OrgMember = Depends(require_org_admin),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ) -> InviteResponse:
-    if member.role not in ("admin", "super_admin"):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin access required",
-        )
+    return await _create_user_impl(
+        body=body, current_org=current_org, member=member, db=db, auth0=auth0
+    )
+
+
+async def _create_user_impl(
+    *,
+    body: CreateUserRequest,
+    current_org: Organisation,
+    member: OrgMember,
+    db: AsyncSession,
+    auth0: Auth0ManagementClient,
+) -> InviteResponse:
     role_id = AUTH0_ROLE_IDS[body.role]
 
     if await UserRepo(db).get_by_email(body.email):
@@ -325,11 +346,26 @@ async def list_org_members(
     member: OrgMember = Depends(get_org_member),
     db: AsyncSession = Depends(get_db),
 ) -> list[MemberResponse]:
+    return await _list_org_members_impl(org_id=current_org.id, db=db)
+
+
+async def _list_org_members_impl(*, org_id: uuid.UUID, db: AsyncSession) -> list[MemberResponse]:
+    """Return the org's members. Super admins are excluded explicitly.
+
+    Super admins are a platform-level role and never belong to org_members,
+    so the inner join already hides them. The `is_super_admin` filter is
+    defensive: if data drift ever puts a super admin into org_members
+    (legacy migration, manual insert), they still won't leak into a tenant's
+    user roster.
+    """
     rows = (
         await db.execute(
             select(User, OrgMember)
             .join(OrgMember, OrgMember.user_id == User.id)
-            .where(OrgMember.org_id == current_org.id)
+            .where(
+                OrgMember.org_id == org_id,
+                User.is_super_admin.is_(False),
+            )
             .order_by(User.created_at)
         )
     ).all()
@@ -341,15 +377,23 @@ async def update_user_profile(
     user_id: uuid.UUID,
     body: UpdateUserProfileRequest,
     current_org: Organisation = Depends(get_current_org),
-    member: OrgMember = Depends(get_org_member),
+    member: OrgMember = Depends(require_org_admin),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ) -> MemberResponse:
-    if member.role not in ("admin", "super_admin"):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin access required",
-        )
+    return await _update_user_profile_impl(
+        user_id=user_id, body=body, current_org=current_org, db=db, auth0=auth0
+    )
+
+
+async def _update_user_profile_impl(
+    *,
+    user_id: uuid.UUID,
+    body: UpdateUserProfileRequest,
+    current_org: Organisation,
+    db: AsyncSession,
+    auth0: Auth0ManagementClient,
+) -> MemberResponse:
     target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == current_org.id,
@@ -392,15 +436,29 @@ async def update_user(
     user_id: uuid.UUID,
     body: UpdateUserRequest,
     current_org: Organisation = Depends(get_current_org),
-    member: OrgMember = Depends(get_org_member),
+    member: OrgMember = Depends(require_org_admin),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ) -> MemberResponse:
-    if member.role not in ("admin", "super_admin"):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin access required",
-        )
+    return await _update_user_impl(
+        user_id=user_id,
+        body=body,
+        current_org=current_org,
+        member=member,
+        db=db,
+        auth0=auth0,
+    )
+
+
+async def _update_user_impl(
+    *,
+    user_id: uuid.UUID,
+    body: UpdateUserRequest,
+    current_org: Organisation,
+    member: OrgMember,
+    db: AsyncSession,
+    auth0: Auth0ManagementClient,
+) -> MemberResponse:
     target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == current_org.id,
@@ -506,15 +564,20 @@ async def update_user(
 async def delete_user(
     user_id: uuid.UUID,
     current_org: Organisation = Depends(get_current_org),
-    member: OrgMember = Depends(get_org_member),
+    member: OrgMember = Depends(require_org_admin),
     db: AsyncSession = Depends(get_db),
     auth0: Auth0ManagementClient = Depends(get_auth0_client),
 ) -> Response:
-    if member.role not in ("admin", "super_admin"):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin access required",
-        )
+    return await _delete_user_impl(user_id=user_id, current_org=current_org, db=db, auth0=auth0)
+
+
+async def _delete_user_impl(
+    *,
+    user_id: uuid.UUID,
+    current_org: Organisation,
+    db: AsyncSession,
+    auth0: Auth0ManagementClient,
+) -> Response:
     target_member = await db.scalar(
         select(OrgMember).where(
             OrgMember.org_id == current_org.id,
@@ -547,3 +610,85 @@ async def delete_user(
         ) from exc
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------------------
+# Slug-based router — same handlers exposed under /orgs/{org_slug}/users[...]
+# Uses require_org_role('admin') for write endpoints so org membership AND role
+# are enforced at the route signature. Cross-org attempts cannot bypass this:
+# require_org_role binds the membership lookup to {org_slug}, returning 403 if
+# the caller is not a member.
+# ---------------------------------------------------------------------------
+
+slug_router = APIRouter(prefix="/orgs/{org_slug}", tags=["Users"])
+
+_require_slug_admin = require_org_role("admin", "super_admin")
+_require_slug_member = require_org_role("admin", "editor", "viewer", "super_admin")
+
+
+@slug_router.post(
+    "/users",
+    status_code=status.HTTP_201_CREATED,
+    response_model=InviteResponse,
+)
+async def create_user_in_org(
+    body: CreateUserRequest,
+    org: Organisation = Depends(get_org_by_slug),
+    member: OrgMember = Depends(_require_slug_admin),
+    db: AsyncSession = Depends(get_db),
+    auth0: Auth0ManagementClient = Depends(get_auth0_client),
+) -> InviteResponse:
+    return await _create_user_impl(body=body, current_org=org, member=member, db=db, auth0=auth0)
+
+
+@slug_router.get("/users", response_model=list[MemberResponse])
+async def list_users_in_org(
+    org: Organisation = Depends(get_org_by_slug),
+    _member: OrgMember = Depends(_require_slug_member),
+    db: AsyncSession = Depends(get_db),
+) -> list[MemberResponse]:
+    return await _list_org_members_impl(org_id=org.id, db=db)
+
+
+@slug_router.put("/users/{user_id}", response_model=MemberResponse)
+async def update_user_profile_in_org(
+    user_id: uuid.UUID,
+    body: UpdateUserProfileRequest,
+    org: Organisation = Depends(get_org_by_slug),
+    _member: OrgMember = Depends(_require_slug_admin),
+    db: AsyncSession = Depends(get_db),
+    auth0: Auth0ManagementClient = Depends(get_auth0_client),
+) -> MemberResponse:
+    return await _update_user_profile_impl(
+        user_id=user_id, body=body, current_org=org, db=db, auth0=auth0
+    )
+
+
+@slug_router.patch("/users/{user_id}", response_model=MemberResponse)
+async def update_user_in_org(
+    user_id: uuid.UUID,
+    body: UpdateUserRequest,
+    org: Organisation = Depends(get_org_by_slug),
+    member: OrgMember = Depends(_require_slug_admin),
+    db: AsyncSession = Depends(get_db),
+    auth0: Auth0ManagementClient = Depends(get_auth0_client),
+) -> MemberResponse:
+    return await _update_user_impl(
+        user_id=user_id,
+        body=body,
+        current_org=org,
+        member=member,
+        db=db,
+        auth0=auth0,
+    )
+
+
+@slug_router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_user_in_org(
+    user_id: uuid.UUID,
+    org: Organisation = Depends(get_org_by_slug),
+    _member: OrgMember = Depends(_require_slug_admin),
+    db: AsyncSession = Depends(get_db),
+    auth0: Auth0ManagementClient = Depends(get_auth0_client),
+) -> Response:
+    return await _delete_user_impl(user_id=user_id, current_org=org, db=db, auth0=auth0)

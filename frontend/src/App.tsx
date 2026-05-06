@@ -10,6 +10,7 @@ import EmployeeDashboard from './pages/EmployeeDashboard'
 import MemberDetail from './pages/MemberDetail'
 import Profile from './pages/Profile'
 import Users from './pages/Users'
+import AdminOrganisations from './pages/AdminOrganisations'
 import { usePermissions } from './hooks/usePermissions'
 
 function LandingRedirect() {
@@ -56,6 +57,7 @@ function App() {
         <Route path="queue" element={<EmployeeDashboard />} />
         <Route path="profile" element={<Profile />} />
         <Route path="users" element={<Users />} />
+        <Route path="admin/organisations" element={<AdminOrganisations />} />
       </Route>
       <Route path="*" element={<LandingRedirect />} />
     </Routes>

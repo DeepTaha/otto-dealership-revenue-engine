@@ -40,6 +40,7 @@ export function usePermissions(): State {
         const token = await getAccessTokenSilently()
         const payload = decodeJwtPayload(token) as { permissions?: unknown }
         const perms = Array.isArray(payload?.permissions) ? (payload.permissions as string[]) : []
+        console.log('Auth0 permissions:', perms) // Debug: Log what permissions we actually get
         if (!cancelled) setState({ permissions: perms, isLoading: false })
       } catch {
         if (!cancelled) setState({ permissions: [], isLoading: false })

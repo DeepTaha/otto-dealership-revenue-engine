@@ -1,14 +1,14 @@
+import logging
 import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.jwt import TokenPayload
 from src.db import get_db
 from src.deps.auth import (
     Principal,
@@ -17,10 +17,12 @@ from src.deps.auth import (
     get_current_user,
     get_org_member,
     get_principal,
-    require_permission,
+    require_permission_or_super_admin,
     require_super_admin,
 )
 from src.models import Organisation, OrgMember, User
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -30,13 +32,6 @@ SlugStr = Annotated[
     str,
     StringConstraints(pattern=SLUG_PATTERN, min_length=1, max_length=100),
 ]
-
-
-class OrganisationListItem(BaseModel):
-    id: uuid.UUID
-    name: str
-
-    model_config = {"from_attributes": True}
 
 
 class OrganisationCreate(BaseModel):
@@ -75,21 +70,76 @@ def _to_response(org: Organisation, role: str | None = None) -> OrganisationResp
     )
 
 
-@router.get("/organisations", response_model=list[OrganisationListItem])
+@router.get("/organisations", response_model=list[OrganisationResponse])
 async def list_all_organisations(
     _: User = Depends(require_super_admin),
     db: AsyncSession = Depends(get_db),
-) -> list[OrganisationListItem]:
+) -> list[OrganisationResponse]:
     """Super admin: list every organisation regardless of membership or active status."""
     orgs = (await db.scalars(select(Organisation).order_by(Organisation.name))).all()
-    return orgs
+    return [_to_response(org) for org in orgs]
+
+
+@router.patch("/organisations/{org_id}", response_model=OrganisationResponse)
+async def super_admin_update_organisation(
+    org_id: uuid.UUID,
+    body: OrganisationUpdate,
+    actor: User = Depends(require_super_admin),
+    db: AsyncSession = Depends(get_db),
+) -> OrganisationResponse:
+    """Super admin: edit any organisation by id, no membership required.
+
+    For org-scoped admins use PATCH /orgs/current instead — that path is
+    gated on org-level role and only mutates the active org.
+    """
+    org = await db.get(Organisation, org_id)
+    if org is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organisation not found")
+    changed: list[str] = []
+    if body.name is not None and org.name != body.name:
+        org.name = body.name
+        changed.append("name")
+    if body.is_active is not None and org.is_active != body.is_active:
+        org.is_active = body.is_active
+        changed.append("is_active")
+    if changed:
+        await db.commit()
+        await db.refresh(org)
+        logger.info(
+            "super_admin org_update actor=%s org_id=%s fields=%s",
+            actor.id,
+            org.id,
+            ",".join(changed),
+        )
+    return _to_response(org)
+
+
+@router.delete("/organisations/{org_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def super_admin_delete_organisation(
+    org_id: uuid.UUID,
+    actor: User = Depends(require_super_admin),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Super admin: soft-delete an organisation (sets is_active=False).
+
+    Hard delete is not exposed: dropping the row would cascade through
+    org_members, queue items, calls, etc. and leave dangling tenant data.
+    Disabled orgs are 403 from get_current_org and hidden from /orgs."""
+    org = await db.get(Organisation, org_id)
+    if org is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organisation not found")
+    if org.is_active:
+        org.is_active = False
+        await db.commit()
+        logger.info("super_admin org_disable actor=%s org_id=%s", actor.id, org.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/orgs", status_code=status.HTTP_201_CREATED, response_model=OrganisationResponse)
 async def create_organisation(
     body: OrganisationCreate,
     user: User = Depends(get_current_user),
-    _perm: TokenPayload = Depends(require_permission("create:orgs")),
+    _perm: None = Depends(require_permission_or_super_admin("create:orgs")),
     db: AsyncSession = Depends(get_db),
 ) -> OrganisationResponse:
     org = Organisation(name=body.name, slug=body.slug, created_by=user.id)

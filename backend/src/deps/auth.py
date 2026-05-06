@@ -1,7 +1,6 @@
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import cast
 
 from fastapi import Cookie, Depends, Header, HTTPException, Path, status
 from fastapi.security import HTTPAuthorizationCredentials
@@ -140,6 +139,34 @@ def require_permission(permission: str) -> Callable[..., Awaitable[TokenPayload]
     return guard
 
 
+def require_permission_or_super_admin(
+    permission: str,
+) -> Callable[..., Awaitable[None]]:
+    """Pass if the caller has `permission` (user RBAC or M2M scope) OR is a super admin.
+
+    Super admins manage the platform regardless of which RBAC permissions are
+    attached to their Auth0 user, so platform-level endpoints should accept
+    either claim. M2M callers are super-admin-ineligible and must hold the
+    OAuth scope explicitly.
+    """
+
+    async def guard(
+        payload: TokenPayload = Depends(get_token_payload),
+        principal: Principal = Depends(get_principal),
+    ) -> None:
+        granted = set(payload.permissions or []) | set(payload.scopes)
+        if permission in granted:
+            return
+        if isinstance(principal, User) and principal.is_super_admin:
+            return
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions",
+        )
+
+    return guard
+
+
 async def get_org_id(
     org_id: str | None = Cookie(default=None),
     x_org_id: str | None = Header(default=None, alias="X-Org-Id"),
@@ -227,36 +254,88 @@ async def require_super_admin(user: User = Depends(get_current_user)) -> User:
     return user
 
 
+def require_org_member_role(*allowed_roles: str) -> Callable[..., Awaitable[OrgMember]]:
+    """Tenant-scoped role guard for the active org (resolved from cookie or X-Org-Id).
+
+    Wraps `get_org_member`, so the caller is already proven to be a member of the
+    active organisation (or a super admin acting through it) before this guard
+    runs. This dependency only enforces the role list — it cannot leak across
+    org boundaries because membership and org-id are bound together upstream.
+    """
+    if not allowed_roles:
+        raise RuntimeError("require_org_member_role requires at least one allowed role")
+
+    async def guard(member: OrgMember = Depends(get_org_member)) -> OrgMember:
+        if member.role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Requires role: {', '.join(allowed_roles)}",
+            )
+        return member
+
+    return guard
+
+
+async def get_org_by_slug(
+    org_slug: str = Path(...),
+    db: AsyncSession = Depends(get_db),
+) -> Organisation:
+    """Resolve the active Organisation from the `{org_slug}` path parameter.
+
+    Symmetric with `get_current_org`, which resolves from cookie / X-Org-Id.
+    Raises 404 if the slug doesn't exist; 403 if the org is disabled.
+    """
+    org = await db.scalar(select(Organisation).where(Organisation.slug == org_slug))
+    if org is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organisation not found",
+        )
+    if not org.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Organisation is disabled",
+        )
+    return org
+
+
 def require_org_role(*allowed_roles: str) -> Callable[..., Awaitable[OrgMember]]:
-    """Org-membership check. User-only by design — M2M tokens have no org membership."""
+    """Slug-based org-membership + role guard. User-only (M2M has no org membership).
+
+    Super admins are granted a virtual `OrgMember` for the addressed org so they
+    bypass the membership check while still being subject to role-list enforcement
+    — i.e. `super_admin` must appear in `allowed_roles` for super admins to pass.
+    """
+    if not allowed_roles:
+        raise RuntimeError("require_org_role requires at least one allowed role")
 
     async def guard(
-        org_slug: str = Path(...),
+        org: Organisation = Depends(get_org_by_slug),
         user: User = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
     ) -> OrgMember:
-        row = (
-            await db.execute(
-                select(OrgMember, Organisation.is_active)
-                .join(Organisation, Organisation.id == OrgMember.org_id)
-                .where(Organisation.slug == org_slug, OrgMember.user_id == user.id)
+        if user.is_super_admin:
+            sa_role = get_settings().AUTH0_SUPER_ADMIN_ROLE_NAME
+            if sa_role in allowed_roles:
+                # Transient — never persisted. Mirrors get_org_member's super-admin path.
+                return OrgMember(user_id=user.id, org_id=org.id, role=sa_role)
+
+        member = await db.scalar(
+            select(OrgMember).where(
+                OrgMember.user_id == user.id,
+                OrgMember.org_id == org.id,
             )
-        ).first()
-        if not row:
+        )
+        if member is None:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Not a member of this organisation",
-            )
-        member, org_is_active = row
-        if not org_is_active:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN, detail="Organisation is disabled"
             )
         if member.role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Requires role: {', '.join(allowed_roles)}",
             )
-        return cast(OrgMember, member)
+        return member
 
     return guard
