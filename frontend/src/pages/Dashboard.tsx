@@ -42,9 +42,9 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 export default function Dashboard() {
   const { request } = useApi()
   const { logout } = useAuth0()
-  const { permissions } = usePermissions()
-  const canInvite = permissions.includes('users:invite')
-  const canManage = permissions.includes('manage:users')
+  const { can } = usePermissions()
+  const canInvite = can('users:invite')
+  const canManage = can('users:view')
   const [org, setOrg] = useState<Organisation | null>(null)
   const [role, setRole] = useState<EffectiveRole | null>(null)
   const [members, setMembers] = useState<Member[]>([])

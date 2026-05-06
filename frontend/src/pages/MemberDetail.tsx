@@ -60,8 +60,8 @@ export default function MemberDetail() {
   const navigate = useNavigate()
   const { request } = useApi()
   const { user: authUser } = useAuth0()
-  const { permissions, isLoading: permsLoading } = usePermissions()
-  const canManage = permissions.includes('manage:users')
+  const { can, isLoading: permsLoading } = usePermissions()
+  const canManage = can('users:view')
 
   const [member, setMember] = useState<Member | null>(null)
   const [orgName, setOrgName] = useState<string | null>(null)

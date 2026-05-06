@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Navigate } from 'react-router-dom'
 import './employee-dashboard.css'
 import bodyHtml from './employee-dashboard.body'
 import scriptSource from './employee-dashboard.script'
 import { useApi } from '../hooks/useApi'
+import { usePermissions } from '../hooks/usePermissions'
 
 const bodyMarkup = bodyHtml
   .replace(
@@ -146,10 +148,13 @@ type DashboardItem = {
 export default function EmployeeDashboard() {
   const ref = useRef<HTMLDivElement>(null)
   const { request } = useApi()
+  const { can, isLoading: permsLoading } = usePermissions()
+  const allowed = can('queue:view')
   const [items, setItems] = useState<DashboardItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (!allowed) return
     let cancelled = false
 
     async function loadQueue() {
@@ -174,7 +179,7 @@ export default function EmployeeDashboard() {
     return () => {
       cancelled = true
     }
-  }, [request])
+  }, [request, allowed])
 
   const hydratedScript = useMemo(() => {
     if (!items) return null
@@ -587,6 +592,17 @@ function focusSearch(){
     }
   }, [hydratedScript])
 
+  if (permsLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center text-sm text-slate-500">
+        <span className="mr-2 inline-block h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-brand-500" />
+        Loading…
+      </div>
+    )
+  }
+  if (!allowed) {
+    return <Navigate to="/profile" replace />
+  }
   if (!items) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center text-sm text-slate-500">
