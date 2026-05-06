@@ -14,7 +14,7 @@ import AdminOrganisations from './pages/AdminOrganisations'
 import { usePermissions } from './hooks/usePermissions'
 
 function LandingRedirect() {
-  const { permissions, isLoading } = usePermissions()
+  const { can, isLoading } = usePermissions()
   if (isLoading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center text-sm text-gray-500">
@@ -23,7 +23,8 @@ function LandingRedirect() {
       </div>
     )
   }
-  return <Navigate to={permissions.includes('analytics:view') ? '/analytics' : '/queue'} replace />
+  const target = can('analytics:view') ? '/analytics' : can('queue:view') ? '/queue' : '/profile'
+  return <Navigate to={target} replace />
 }
 
 function App() {

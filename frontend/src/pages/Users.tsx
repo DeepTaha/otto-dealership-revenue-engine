@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useApi } from '../hooks/useApi'
 import { usePermissions } from '../hooks/usePermissions'
@@ -11,50 +11,17 @@ interface InviteForm {
   role: Role
 }
 
-interface User {
-  user_id: string
-  email: string
-  display_name: string | null
-  avatar_url: string | null
-  is_active: boolean
-  role: string
-  invited_by: string | null
-  joined_at: string
-  last_synced_at: string | null
-}
-
 const ROLES: Role[] = ['admin', 'editor', 'viewer']
 
 export default function Users() {
   const { request } = useApi()
-  const { permissions, isLoading: permsLoading } = usePermissions()
-
-  // Fallback: Try permissions first, then check role directly if permissions aren't configured
-  const [currentUser, setCurrentUser] = useState<User | null>(null)
-  const [loadingUser, setLoadingUser] = useState(true)
-
-  useEffect(() => {
-    async function loadCurrentUser() {
-      try {
-        const user = await request<User>('/users/me')
-        setCurrentUser(user)
-        console.log('Current user from /users/me:', user) // Debug logging
-      } catch (err) {
-        console.error('Failed to load current user:', err)
-      } finally {
-        setLoadingUser(false)
-      }
-    }
-    loadCurrentUser()
-  }, [request])
-
-  const canInvite = permissions.includes('users:invite') || currentUser?.role === 'admin'
-
+  const { can, isLoading: permsLoading } = usePermissions()
+  const canInvite = can('users:invite')
   const [form, setForm] = useState<InviteForm>({ email: '', display_name: '', role: 'viewer' })
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState('')
 
-  if (permsLoading || loadingUser) {
+  if (permsLoading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center text-sm text-gray-500">
         <span className="mr-2 inline-block h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-brand-500" />

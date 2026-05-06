@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useApi } from '../hooks/useApi'
-import { useCanCreateOrgs } from '../hooks/useRoles'
+import { useIsSuperAdmin } from '../hooks/useRoles'
 
 interface Organisation {
   id: string
@@ -19,7 +19,7 @@ interface CreateForm {
 const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/
 
 export default function AdminOrganisations() {
-  const canManageOrgs = useCanCreateOrgs()
+  const isSuperAdmin = useIsSuperAdmin()
   const { request } = useApi()
 
   const [orgs, setOrgs] = useState<Organisation[] | null>(null)
@@ -31,7 +31,7 @@ export default function AdminOrganisations() {
   const [creating, setCreating] = useState(false)
 
   useEffect(() => {
-    if (!canManageOrgs) return
+    if (!isSuperAdmin) return
     let cancelled = false
     request<Organisation[]>('/organisations')
       .then((rows) => {
@@ -46,9 +46,9 @@ export default function AdminOrganisations() {
     return () => {
       cancelled = true
     }
-  }, [canManageOrgs, request])
+  }, [isSuperAdmin, request])
 
-  if (!canManageOrgs) return <Navigate to="/" replace />
+  if (!isSuperAdmin) return <Navigate to="/" replace />
 
   async function startRename(org: Organisation) {
     setEditing(org.id)

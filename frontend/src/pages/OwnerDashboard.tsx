@@ -9,8 +9,8 @@ const REQUIRED_PERMISSION = 'analytics:view'
 
 export default function OwnerDashboard() {
   const ref = useRef<HTMLDivElement>(null)
-  const { permissions, isLoading } = usePermissions()
-  const allowed = permissions.includes(REQUIRED_PERMISSION)
+  const { can, isLoading } = usePermissions()
+  const allowed = can(REQUIRED_PERMISSION)
 
   useEffect(() => {
     if (!allowed) return

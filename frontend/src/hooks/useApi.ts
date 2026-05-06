@@ -59,7 +59,11 @@ let token: string
         const text = await res.text()
         throw new Error(text || `HTTP ${res.status}`)
       }
-      return res.json() as Promise<T>
+      if (res.status === 204 || res.headers.get('content-length') === '0') {
+        return undefined as T
+      }
+      const text = await res.text()
+      return (text ? JSON.parse(text) : undefined) as T
     },
     [getAccessTokenSilently, loginWithRedirect],
   )

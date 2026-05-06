@@ -80,15 +80,12 @@ export default function Profile() {
     try {
       const newName = displayName.trim() ? displayName : null
       const newAvatar = avatarUrl.trim() ? avatarUrl : null
-      // Backend's PATCH model treats `role` as required, so we always send the
-      // current role unchanged. Sending the same value is a no-op server-side.
       const patch = {
-        role: me.role,
         display_name: newName,
         avatar_url: newAvatar,
       }
 
-      const updated = await request<Member>(`/users/${me.user_id}`, {
+      const updated = await request<Member>(`/users/me`, {
         method: 'PATCH',
         body: JSON.stringify(patch),
       })

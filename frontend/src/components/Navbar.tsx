@@ -14,14 +14,14 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { to: '/analytics', label: 'Analytics', permission: 'analytics:view' },
-  { to: '/queue', label: 'Queue' },
-  { to: '/user', label: 'User', permission: 'manage:users' },
+  { to: '/queue', label: 'Queue', permission: 'queue:view' },
+  { to: '/user', label: 'User', permission: 'users:view' },
   { to: '/admin/organisations', label: 'Organisations', superAdminOnly: true },
 ]
 
 export default function Navbar() {
   const { user, logout } = useAuth0()
-  const { permissions, isLoading: permsLoading } = usePermissions()
+   const { can, isLoading: permsLoading } = usePermissions()
   const isSuperAdmin = useIsSuperAdmin()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -31,7 +31,8 @@ export default function Navbar() {
   const initial = displayName.charAt(0).toUpperCase()
   const visibleNavItems = navItems.filter((item) => {
     if (item.superAdminOnly) return isSuperAdmin
-    return !item.permission || (!permsLoading && permissions.includes(item.permission))
+    if (item.permission) return !permsLoading && can(item.permission)
+    return true
   })
 
   useEffect(() => {

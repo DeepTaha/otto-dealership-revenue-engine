@@ -82,6 +82,11 @@ class UpdateUserProfileRequest(BaseModel):
         return v
 
 
+class UpdateMyProfileRequest(BaseModel):
+    display_name: str | None = None
+    avatar_url: str | None = None
+
+
 class MemberResponse(BaseModel):
     user_id: uuid.UUID
     email: str
@@ -370,6 +375,41 @@ async def _list_org_members_impl(*, org_id: uuid.UUID, db: AsyncSession) -> list
         )
     ).all()
     return [_to_member_response(user, om) for user, om in rows]
+
+
+@router.patch("/users/me", response_model=MemberResponse)
+async def update_my_profile(
+    body: UpdateMyProfileRequest,
+    current_org: Organisation = Depends(get_current_org),
+    member: OrgMember = Depends(get_org_member),
+    db: AsyncSession = Depends(get_db),
+    auth0: Auth0ManagementClient = Depends(get_auth0_client),
+) -> MemberResponse:
+    user = await db.get(User, member.user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    if body.display_name is not None:
+        try:
+            await auth0.update_user(user.auth0_sub, name=body.display_name)
+        except Auth0NotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Auth0 user not found: {exc}",
+            ) from exc
+        except Auth0Error as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Auth0 update failed: {exc}",
+            ) from exc
+        user.display_name = body.display_name
+
+    if body.avatar_url is not None:
+        user.avatar_url = body.avatar_url or None
+
+    await db.commit()
+    await db.refresh(user)
+    return _to_member_response(user, member)
 
 
 @router.put("/users/{user_id}", response_model=MemberResponse)

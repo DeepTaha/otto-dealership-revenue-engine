@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useAuth0 } from '@auth0/auth0-react'
+import { useIsSuperAdmin } from './useRoles'
 
-interface State {
+interface TokenState {
   permissions: string[]
   isLoading: boolean
+}
+
+interface State extends TokenState {
+  can: (perm: string) => boolean
 }
 
 function decodeJwtPayload(token: string): unknown {
@@ -26,7 +31,8 @@ function decodeJwtPayload(token: string): unknown {
  */
 export function usePermissions(): State {
   const { getAccessTokenSilently, isAuthenticated, isLoading: authLoading } = useAuth0()
-  const [state, setState] = useState<State>({ permissions: [], isLoading: true })
+  const isSuperAdmin = useIsSuperAdmin()
+  const [state, setState] = useState<TokenState>({ permissions: [], isLoading: true })
 
   useEffect(() => {
     if (authLoading) return
@@ -51,7 +57,11 @@ export function usePermissions(): State {
     }
   }, [authLoading, isAuthenticated, getAccessTokenSilently])
 
-  return state
+  return {
+    permissions: state.permissions,
+    isLoading: state.isLoading,
+    can: (perm: string) => isSuperAdmin || state.permissions.includes(perm),
+  }
 }
 
 export function hasPermission(permissions: string[], required: string): boolean {
