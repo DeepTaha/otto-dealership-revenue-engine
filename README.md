@@ -33,7 +33,6 @@ Users cannot self-register. Admins invite teammates from the **Users** page, whi
 - **Super admin** — platform-wide role for managing organisations themselves at `/admin/organisations`. Org admin scope rules above do not apply to super admins.
 
 A post-login Auth0 Action enriches the access token with org membership and role claims; the backend validates JWTs against the configured JWKS and authorises requests against `OrgMember` records.
-
 ### Role-specific dashboards
 
 The frontend lands users on the dashboard that matches their permissions:
@@ -90,7 +89,7 @@ Shared product and engineering context lives in [`docs/`](docs/). The docs are o
 ### Prerequisites
 
 - Git
-- Python 3.11+
+- Python 3.11
 - [`uv`](https://docs.astral.sh/uv/) for backend virtualenv and dependency management
 - Node.js 20+ and `npm`
 - Docker Desktop or Docker Engine with Compose, if using Docker targets

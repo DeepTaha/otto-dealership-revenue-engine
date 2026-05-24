@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(npm *)",
+      "PowerShell(py *)",
+      "PowerShell(irm https://astral.sh/uv/install.ps1 | iex)",
+      "PowerShell(uv *)",
+      "PowerShell(uv python *)",
+      "PowerShell(docker --version 2>&1; docker ps 2>&1 | Select-Object -First 3)",
+      "PowerShell(pg_isready *)",
+      "PowerShell(Start-Process \"C:\\\\Program Files\\\\Docker\\\\Docker\\\\Docker Desktop.exe\" -ErrorAction SilentlyContinue; Start-Process \"${env:ProgramFiles}\\\\Docker\\\\Docker\\\\Docker Desktop.exe\" -ErrorAction SilentlyContinue; Write-Output \"attempted to start Docker Desktop\")",
+      "PowerShell(psql *)",
+      "PowerShell(uv run *)",
+      "PowerShell(Get-Content *)",
+      "Bash(npm run *)",
+      "Bash(.venv\\\\Scripts\\\\python.exe -m uvicorn main:app --reload --port 8000)",
+      "PowerShell(netstat *)",
+      "Bash(cd /d \"D:\\\\otto_dealership_revenue_engine\")",
+      "Bash(dir /b)"
+    ]
+  }
+}
